@@ -194,6 +194,75 @@ fn sync_gtk_css(accent_index: i32, window_buttons: i32) {
     }
 }
 
+/// Temas GTK 3 do KalangOS (`/usr/share/themes`): só esses o shell troca; um
+/// tema escolhido pela pessoa (gsettings) fica.
+const GTK_THEMES: [&str; 2] = ["Kalango", "Kalango-Claro"];
+
+/// Marca do `~/.config/gtk-4.0/settings.ini` gerado pelo shell.
+const GTK4_INI_MARK: &str = "# Gerado pelo kalango-shell (Configurações → Aparência).";
+
+/// Tema claro na Aparência, para os apps abertos pelo shell
+/// ([`adw_color_scheme`]). Atualizado por [`install`] em todo processo.
+static LIGHT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Valor de `ADW_DEBUG_COLOR_SCHEME` para os apps libadwaita (Loja, Agenda,
+/// Ptyxis): a sessão não tem o portal de onde eles leriam o tema.
+pub fn adw_color_scheme() -> &'static str {
+    if LIGHT.load(std::sync::atomic::Ordering::Relaxed) { "prefer-light" } else { "prefer-dark" }
+}
+
+/// Guarda o tema da Aparência para [`adw_color_scheme`].
+fn remember_mode(mode: ThemeMode) {
+    LIGHT.store(mode == ThemeMode::Light, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Tema GTK 3 para o tema da Aparência (OLED usa o escuro).
+pub fn gtk_theme_name(mode: ThemeMode) -> &'static str {
+    if mode == ThemeMode::Light { GTK_THEMES[1] } else { GTK_THEMES[0] }
+}
+
+/// Texto do `~/.config/gtk-4.0/settings.ini`: claro ou escuro nos apps GTK 4
+/// (o `/etc/gtk-4.0/settings.ini` pede o escuro).
+fn gtk4_ini(light: bool) -> String {
+    format!("{GTK4_INI_MARK}\n[Settings]\ngtk-application-prefer-dark-theme={}\n", u8::from(!light))
+}
+
+/// Leva o tema claro/escuro da Aparência aos apps GTK (Thunar, Mousepad...).
+/// No Wayland o GTK 3 lê o tema do GSettings e troca na hora nas janelas
+/// abertas; o `color-scheme` serve aos apps que o leem direto; o GTK 4 lê o
+/// `settings.ini` do usuário (só um feito pelo shell é regravado).
+fn sync_gtk_theme(mode: ThemeMode) {
+    const THEME: [&str; 2] = ["org.gnome.desktop.interface", "gtk-theme"];
+    const SCHEME: [&str; 2] = ["org.gnome.desktop.interface", "color-scheme"];
+    let light = mode == ThemeMode::Light;
+    let gsettings = |args: &[&str]| std::process::Command::new("gsettings").args(args).output().ok();
+    if let Some(out) = gsettings(&["get", THEME[0], THEME[1]]) {
+        let current = String::from_utf8_lossy(&out.stdout).trim().trim_matches('\'').to_string();
+        let wanted = gtk_theme_name(mode);
+        if current != wanted && (current.is_empty() || GTK_THEMES.contains(&current.as_str())) {
+            gsettings(&["set", THEME[0], THEME[1], wanted]);
+        }
+    }
+    gsettings(&["set", SCHEME[0], SCHEME[1], if light { "prefer-light" } else { "prefer-dark" }]);
+
+    let Some(base) = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
+    else {
+        return;
+    };
+    let path = base.join("gtk-4.0/settings.ini");
+    let current = fs::read_to_string(&path).ok();
+    let wanted = gtk4_ini(light);
+    if current.as_deref().is_some_and(|t| !t.starts_with(GTK4_INI_MARK)) || current.as_deref() == Some(wanted.as_str()) {
+        return;
+    }
+    let _ = fs::create_dir_all(base.join("gtk-4.0"));
+    if let Err(err) = fs::write(&path, wanted) {
+        eprintln!("kalango-shell: falha ao gravar {}: {err}", path.display());
+    }
+}
+
 /// Ajustes fora do shell que seguem as preferências (só a área de trabalho
 /// faz, um processo por sessão): margem da dock no labwc, destaque do GTK e
 /// cor das pastas (tema de ícones).
@@ -203,6 +272,10 @@ fn sync_system(ui: &AppWindow, now: &Prefs, before: Option<&Prefs>) {
     }
     if before.is_none() {
         crate::shell::labwc::sync_layouts_menu();
+    }
+    // Tema claro/escuro também nos apps GTK.
+    if before.is_none_or(|b| b.mode != now.mode) {
+        sync_gtk_theme(now.mode);
     }
     // Destaque e botões das janelas (o estilo "destaque" segue a cor de destaque).
     let buttons_changed = before.is_none_or(|b| {
@@ -584,6 +657,7 @@ pub fn install(ui: &AppWindow, mode: Mode) -> Option<Timer> {
     let path = config_path()?;
     load(ui);
     let mut last = Prefs::from_ui(ui);
+    remember_mode(last.mode);
     // Só a área de trabalho (um processo por sessão) mexe no labwc.
     let desktop = mode == Mode::Desktop;
     let shows_dock = matches!(mode, Mode::Dock | Mode::Launcher);
@@ -609,6 +683,7 @@ pub fn install(ui: &AppWindow, mode: Mode) -> Option<Timer> {
             if desktop {
                 sync_system(&ui, &now, Some(&last));
             }
+            remember_mode(now.mode);
             last = now;
         } else if modified(&path) != last_mtime {
             // Outro processo gravou: aplica aqui.
@@ -624,6 +699,7 @@ pub fn install(ui: &AppWindow, mode: Mode) -> Option<Timer> {
                     let theme = expected_icon_theme(p.icon_theme, p.accent_index);
                     crate::launcher::apps::reload_icons(&ui, &theme);
                 }
+                remember_mode(p.mode);
                 last = p;
             }
         }
@@ -728,6 +804,10 @@ mod tests {
 
     #[test]
     fn destaque_do_gtk() {
+        assert_eq!(gtk_theme_name(ThemeMode::Light), "Kalango-Claro");
+        assert_eq!(gtk_theme_name(ThemeMode::Oled), "Kalango");
+        assert!(gtk4_ini(true).ends_with("gtk-application-prefer-dark-theme=0\n"));
+        assert!(gtk4_ini(false).starts_with(GTK4_INI_MARK));
         assert!(gtk_css(1, 0).ends_with("@define-color kalango_accent #a78bfa;\n"));
         assert!(gtk_css(99, 0).contains("#f28b95"));
         // Com os círculos, os botões das barras do GTK vêm junto.

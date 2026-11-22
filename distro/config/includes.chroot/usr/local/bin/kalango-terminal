@@ -33,6 +33,12 @@ case "$(sed -n 's/^destaque=//p' "$CONF" 2>/dev/null | head -n 1)" in
 *) ADW_DEBUG_ACCENT_COLOR=teal ;;
 esac
 export ADW_DEBUG_ACCENT_COLOR
+# Claro ou escuro como a Aparência (o labwc guarda o tema do login).
+if grep -qx 'tema=claro' "$CONF" 2>/dev/null; then
+	export ADW_DEBUG_COLOR_SCHEME=prefer-light
+else
+	export ADW_DEBUG_COLOR_SCHEME=prefer-dark
+fi
 
 # Primeira vez: perfil padrão com a paleta do KalangOS e a fonte do sistema.
 MARCA=${XDG_STATE_HOME:-$HOME/.local/state}/kalango/ptyxis-perfil

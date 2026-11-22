@@ -31,9 +31,14 @@ fi
 # o shell grava ao trocar o teclado (src/settings/region.rs) esconderia o do sistema.
 # Liga o modo real do kalango-shell: abre os apps instalados (src/shell/session.rs).
 export KALANGO_SESSION=1
-# Tema escuro nos apps libadwaita (Loja, Agenda). Eles só leem a preferência
-# pelo portal de configurações, que a sessão labwc não tem.
-export ADW_DEBUG_COLOR_SCHEME=prefer-dark
+# Tema dos apps libadwaita (Loja, Agenda): escuro, ou claro se a Aparência
+# está no tema Claro. Eles só leem a preferência pelo portal de configurações,
+# que a sessão labwc não tem (os abertos pelo shell recebem o tema atual).
+if grep -qx 'tema=claro' "${XDG_CONFIG_HOME:-$HOME/.config}/kalango/aparencia.conf" 2>/dev/null; then
+	export ADW_DEBUG_COLOR_SCHEME=prefer-light
+else
+	export ADW_DEBUG_COLOR_SCHEME=prefer-dark
+fi
 # Apps GTK/Qt/Firefox nativos em Wayland.
 export MOZ_ENABLE_WAYLAND=1
 export QT_QPA_PLATFORM=wayland

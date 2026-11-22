@@ -553,7 +553,11 @@ Comentários, docs e commits seguem as preferências globais do Tiago (pt-BR, Co
   portal, que a sessão não tem: `ADW_DEBUG_COLOR_SCHEME=prefer-dark` no `environment` do labwc (+ override de
   GSettings `90_kalango.gschema.override`, compilado pelo hook `0100`).
 - Tema GTK 3 próprio **Kalango** (`/usr/share/themes/Kalango/gtk-3.0/gtk.css`): importa o Adwaita escuro embutido
-  e troca as cores pelas do shell; o destaque é a cor nomeada `@kalango_accent`, que o shell redefine em
+  e troca as cores pelas do shell (regras em `gtk-3.0/regras.css`, comuns com o **Kalango-Claro**, que importa o
+  Adwaita claro; 2026-11-22: tema Claro da Aparência → `appearance::sync_gtk_theme` troca o `gtk-theme` e o
+  `color-scheme` no GSettings, o GTK 3 muda na hora nas janelas abertas, grava `~/.config/gtk-4.0/settings.ini`
+  com marca, e `ADW_DEBUG_COLOR_SCHEME` segue o tema no `session::spawn`, no `kalango-session` e no
+  `kalango-terminal`; os dois temas vão no pacote); o destaque é a cor nomeada `@kalango_accent`, que o shell redefine em
   `~/.config/gtk-3.0/gtk.css` (com marca; vale para apps abertos depois, e o Thunar fica vivo como daemon:
   `thunar -q`). Ativado em `settings.ini` e no gschema override. Padrões do Thunar (ícones, caminho em botões,
   sem barra de menu) em `etc/xdg/xfce4/xfconf/xfce-perchannel-xml/thunar.xml`; miniaturas pelo `tumbler`.

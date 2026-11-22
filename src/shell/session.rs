@@ -359,6 +359,8 @@ fn spawn(mut cmd: Command, what: &str) -> bool {
         cmd.current_dir(home);
     }
     cmd.stdin(Stdio::null());
+    // Apps libadwaita no tema da Aparência (o kalango-session só sabe o do login).
+    cmd.env("ADW_DEBUG_COLOR_SCHEME", crate::settings::appearance::adw_color_scheme());
     match cmd.spawn() {
         Ok(mut child) => {
             // Espera o filho numa thread para ele não virar zumbi ao sair.

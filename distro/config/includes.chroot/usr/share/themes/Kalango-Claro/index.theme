@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Kalango-Claro
+Comment=Tema claro do KalangOS (mesmas cores do tema claro do shell)
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=Kalango-Claro
+MetacityTheme=Kalango-Claro
+IconTheme=Adwaita

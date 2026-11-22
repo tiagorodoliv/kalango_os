@@ -87,6 +87,13 @@ mkdir -p "$P/usr/share/kalango/terminal"
 cp -p "$INC/usr/share/kalango/terminal/"*.ini "$P/usr/share/kalango/terminal/"
 install -D -m 0644 "$INC/etc/skel/.zshrc" "$P/usr/share/kalango/zshrc"
 install -D -m 0644 "$INC/usr/share/kalango/terminal-cores.sh" "$P/usr/share/kalango/terminal-cores.sh"
+# Temas GTK 3 (escuro e claro, com as regras comuns): o shell troca entre eles
+# conforme o tema da Aparência.
+for t in Kalango Kalango-Claro; do
+	install -D -m 0644 "$INC/usr/share/themes/$t/index.theme" "$P/usr/share/themes/$t/index.theme"
+	mkdir -p "$P/usr/share/themes/$t/gtk-3.0"
+	cp -p "$INC/usr/share/themes/$t/gtk-3.0/"*.css "$P/usr/share/themes/$t/gtk-3.0/"
+done
 # Sem escrita para grupo/outros (as cópias do repositório vêm com 775/664).
 chmod -R go-w "$P"
 

@@ -1,0 +1,56 @@
+/*
+ * Tema GTK 3 claro do KalangOS: o shell troca para ele quando a Aparência
+ * está no tema Claro (src/settings/appearance.rs, sync_gtk_theme).
+ *
+ * Parte do Adwaita claro embutido no GTK, com as regras do tema escuro
+ * (../../Kalango/gtk-3.0/regras.css) e as cores claras de ui/theme.slint:
+ * fundo #eef1f4, painel #ffffff, tile #e9edf1, borda #d4dbe2, texto #12181f,
+ * texto secundário #5b6773.
+ *
+ * Sem gtk-dark.css de propósito: o gtk-application-prefer-dark-theme=1 do
+ * /etc/gtk-3.0/settings.ini não escurece este tema.
+ */
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained.css");
+@import url("../../Kalango/gtk-3.0/regras.css");
+
+/* --- Paleta ------------------------------------------------------------ */
+/* @kalango_accent vem do ~/.config/gtk-3.0/gtk.css (cor da Aparência). */
+@define-color kalango_accent #3dd6f5;
+@define-color kalango_on_accent #ffffff;
+@define-color kalango_bg #eef1f4;
+@define-color kalango_panel #ffffff;
+@define-color kalango_view #ffffff;
+@define-color kalango_tile #e9edf1;
+@define-color kalango_tile_hover #dde3e9;
+@define-color kalango_sunken #f3f5f8;
+@define-color kalango_border #d4dbe2;
+@define-color kalango_text #12181f;
+@define-color kalango_muted #5b6773;
+@define-color kalango_danger #d94452;
+/* Destaque escurecido, como o Theme.accent do shell no claro
+ * (darker(0.45) = brilho / 1,45 ≈ 69%): contraste no fundo branco. */
+@define-color kalango_ui_accent mix(@kalango_accent, #000000, 0.31);
+@define-color kalango_trough #cfd6dd;
+@define-color kalango_knob #ffffff;
+
+/* Cores nomeadas que apps GTK leem direto (Mousepad, plugins, CSS de apps). */
+@define-color theme_bg_color @kalango_panel;
+@define-color theme_fg_color @kalango_text;
+@define-color theme_base_color @kalango_view;
+@define-color theme_text_color @kalango_text;
+@define-color theme_selected_bg_color @kalango_ui_accent;
+@define-color theme_selected_fg_color @kalango_on_accent;
+@define-color insensitive_bg_color @kalango_panel;
+@define-color insensitive_fg_color @kalango_muted;
+@define-color borders @kalango_border;
+@define-color unfocused_borders @kalango_border;
+@define-color accent_color @kalango_ui_accent;
+@define-color accent_bg_color @kalango_ui_accent;
+@define-color warning_color #b7791f;
+@define-color error_color @kalango_danger;
+@define-color success_color #2f9e5e;
+
+/* Botão do knob claro precisa de borda para aparecer no trilho. */
+switch slider, scale slider {
+  border: 1px solid @kalango_border;
+}
