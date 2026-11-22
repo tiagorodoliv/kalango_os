@@ -125,6 +125,21 @@ pub fn icon_theme_name(family: i32, accent: i32) -> String {
     }
 }
 
+/// Tema de ícones para o tema da Aparência: no Claro, a variante "-Claro"
+/// (`distro/icones/claros.sh`, no pacote), cujos ícones de ação e da barra
+/// lateral aparecem no fundo branco. Sem ela instalada, fica a escura.
+pub fn icon_theme_for(family: i32, accent: i32, light: bool) -> String {
+    let dark = icon_theme_name(family, accent);
+    if !light {
+        return dark;
+    }
+    let claro = format!("{dark}-Claro");
+    let installed = crate::launcher::desktop::data_dirs()
+        .iter()
+        .any(|d| d.join("icons").join(&claro).join("index.theme").is_file());
+    if installed { claro } else { dark }
+}
+
 /// Marca do `~/.config/gtk-3.0/gtk.css` gerado pelo shell.
 const GTK_MARK: &str = "/* Gerado pelo kalango-shell (Configurações → Aparência). */";
 
@@ -142,9 +157,9 @@ pub fn gtk_css(accent_index: i32, window_buttons: i32) -> String {
 /// Troca o tema de ícones (família e pastas na cor de destaque). Só mexe se
 /// o tema atual for um dos do Kalango: um tema escolhido pelo usuário fica.
 /// Os apps GTK abertos trocam os ícones na hora.
-fn sync_icon_theme(family: i32, accent_index: i32) -> String {
+fn sync_icon_theme(family: i32, accent_index: i32, light: bool) -> String {
     const KEY: [&str; 2] = ["org.gnome.desktop.interface", "icon-theme"];
-    let wanted = icon_theme_name(family, accent_index);
+    let wanted = icon_theme_for(family, accent_index, light);
     let Ok(out) = std::process::Command::new("gsettings").arg("get").args(KEY).output() else {
         return wanted;
     };
@@ -163,8 +178,8 @@ fn sync_icon_theme(family: i32, accent_index: i32) -> String {
 /// Tema de ícones que a área de trabalho põe para essas escolhas (o mesmo
 /// critério de `sync_icon_theme`, sem gravar nada): para a dock em janela
 /// própria trocar os ícones junto, sem esperar o GSettings.
-fn expected_icon_theme(family: i32, accent_index: i32) -> String {
-    let wanted = icon_theme_name(family, accent_index);
+fn expected_icon_theme(family: i32, accent_index: i32, light: bool) -> String {
+    let wanted = icon_theme_for(family, accent_index, light);
     let current = crate::launcher::desktop::read_icon_theme();
     if current.is_empty() || current.starts_with("Kalango-") || current == "hicolor" { wanted } else { current }
 }
@@ -288,8 +303,10 @@ fn sync_system(ui: &AppWindow, now: &Prefs, before: Option<&Prefs>) {
         let accent = ACCENTS[now.accent_index.clamp(0, ACCENTS.len() as i32 - 1) as usize];
         crate::settings::window_buttons::apply(now.window_buttons, now.window_buttons_side, accent);
     }
-    if before.is_none_or(|b| b.accent_index != now.accent_index || b.icon_theme != now.icon_theme) {
-        let theme = sync_icon_theme(now.icon_theme, now.accent_index);
+    if before.is_none_or(|b| {
+        b.accent_index != now.accent_index || b.icon_theme != now.icon_theme || b.mode != now.mode
+    }) {
+        let theme = sync_icon_theme(now.icon_theme, now.accent_index, now.mode == ThemeMode::Light);
         // Dock e menu desta janela com os ícones do tema novo.
         if before.is_some() {
             crate::launcher::apps::reload_icons(ui, &theme);
@@ -693,10 +710,12 @@ pub fn install(ui: &AppWindow, mode: Mode) -> Option<Timer> {
                 p.apply(&ui);
                 if desktop {
                     sync_system(&ui, &p, Some(&last));
-                } else if shows_dock && (p.icon_theme != last.icon_theme || p.accent_index != last.accent_index) {
+                } else if shows_dock
+                    && (p.icon_theme != last.icon_theme || p.accent_index != last.accent_index || p.mode != last.mode)
+                {
                     // A dock em janela própria e o menu de apps também trocam
                     // os ícones (antes só a área de trabalho trocava).
-                    let theme = expected_icon_theme(p.icon_theme, p.accent_index);
+                    let theme = expected_icon_theme(p.icon_theme, p.accent_index, p.mode == ThemeMode::Light);
                     crate::launcher::apps::reload_icons(&ui, &theme);
                 }
                 remember_mode(p.mode);
@@ -800,6 +819,8 @@ mod tests {
         assert_eq!(icon_theme_name(1, 1), "Kalango-Colloid-Roxo");
         assert_eq!(icon_theme_name(2, 4), "Kalango-Fluent-Ambar");
         assert_eq!(icon_theme_name(9, 99), "Kalango-Rosa");
+        // Escuro nunca usa a variante clara.
+        assert_eq!(icon_theme_for(1, 1, false), "Kalango-Colloid-Roxo");
     }
 
     #[test]

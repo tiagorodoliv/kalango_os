@@ -557,7 +557,11 @@ Comentários, docs e commits seguem as preferências globais do Tiago (pt-BR, Co
   Adwaita claro; 2026-11-22: tema Claro da Aparência → `appearance::sync_gtk_theme` troca o `gtk-theme` e o
   `color-scheme` no GSettings, o GTK 3 muda na hora nas janelas abertas, grava `~/.config/gtk-4.0/settings.ini`
   com marca, e `ADW_DEBUG_COLOR_SCHEME` segue o tema no `session::spawn`, no `kalango-session` e no
-  `kalango-terminal`; os dois temas vão no pacote); o destaque é a cor nomeada `@kalango_accent`, que o shell redefine em
+  `kalango-terminal`; os dois temas vão no pacote; **ícones claros**: `distro/icones/claros.sh` (chamado pelo
+  `gerar-deb.sh`, vai no pacote) monta Flat-Remix-Blue-Light e `Kalango[-Colloid|-Fluent]-<Cor>-Claro` (pastas = atalho
+  para o `places` do escuro, herdando da base clara), e `appearance::icon_theme_for` troca no tema Claro; o
+  `open-menu-symbolic` de 24 px do Colloid sai do `actions@2x/32` = quadrado cheio, corrigido com os três pontos nos
+  Kalango-Colloid-*); o destaque é a cor nomeada `@kalango_accent`, que o shell redefine em
   `~/.config/gtk-3.0/gtk.css` (com marca; vale para apps abertos depois, e o Thunar fica vivo como daemon:
   `thunar -q`). Ativado em `settings.ini` e no gschema override. Padrões do Thunar (ícones, caminho em botões,
   sem barra de menu) em `etc/xdg/xfce4/xfconf/xfce-perchannel-xml/thunar.xml`; miniaturas pelo `tumbler`.

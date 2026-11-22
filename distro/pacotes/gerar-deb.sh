@@ -94,6 +94,9 @@ for t in Kalango Kalango-Claro; do
 	mkdir -p "$P/usr/share/themes/$t/gtk-3.0"
 	cp -p "$INC/usr/share/themes/$t/gtk-3.0/"*.css "$P/usr/share/themes/$t/gtk-3.0/"
 done
+# Ícones claros (Flat-Remix-Blue-Light e Kalango-*-Claro) para o tema Claro:
+# as variantes escuras somem no fundo branco.
+sh "$DISTRO/icones/claros.sh" "$P/usr/share/icons" "$DISTRO/.cache"
 # Sem escrita para grupo/outros (as cópias do repositório vêm com 775/664).
 chmod -R go-w "$P"
 
@@ -206,6 +209,14 @@ if [ "$1" = configure ]; then
 	fi
 fi
 
+if [ "$1" = configure ] && command -v gtk-update-icon-cache >/dev/null 2>&1; then
+	# Índice dos temas de ícones claros (abre as pastas mais rápido)
+	# (e dos Kalango-Colloid-* escuros, que ganharam o open-menu-symbolic).
+	for tema in /usr/share/icons/Flat-Remix-Blue-Light /usr/share/icons/Kalango-*-Claro /usr/share/icons/Kalango-Colloid-*; do
+		[ -d "$tema" ] && gtk-update-icon-cache -q -f -t "$tema" || true
+	done
+fi
+
 # Sem pedido de reiniciar: a área de trabalho percebe a versão nova e oferece
 # recarregar a interface sem fechar os apps (src/shell/update.rs).
 exit 0
@@ -232,6 +243,10 @@ cat >"$P/DEBIAN/postrm" <<'POSTRM'
 set -e
 if [ "$1" = purge ]; then
 	rm -rf /var/lib/kalango/shell-anterior
+fi
+if [ "$1" = remove ] || [ "$1" = purge ]; then
+	# Índices que o postinst gerou nos temas de ícones claros.
+	rm -f /usr/share/icons/Flat-Remix-Blue-Light/icon-theme.cache /usr/share/icons/Kalango-*-Claro/icon-theme.cache
 fi
 exit 0
 POSTRM

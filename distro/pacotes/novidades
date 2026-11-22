@@ -5,6 +5,10 @@
 [pt]
 Tema claro também no gerenciador de arquivos e nos outros apps GTK, na hora, sem reabrir
 Loja, Agenda e Terminal abrem no tema claro ou escuro escolhido na Aparência
+Ícones claros no tema Claro: barra lateral, setas e botões do gerenciador de arquivos legíveis no fundo branco
+Botão de menu do gerenciador de arquivos com os ícones Colloid: três pontos em vez de um quadrado
 [en]
 Light theme also in the file manager and other GTK apps, right away, without reopening
 Store, Calendar and Terminal open in the light or dark theme chosen in Appearance
+Light icons in the Light theme: the file manager sidebar, arrows and buttons are readable on white
+File manager menu button with the Colloid icons: three dots instead of a square
