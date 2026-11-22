@@ -1,6 +1,8 @@
 # Novidades da próxima versão do kalango-shell. O gerar-deb.sh as põe na
 # descrição do pacote e a página Configurações → Atualizações as mostra antes
-# de instalar. Uma linha curta por novidade; [pt]
+# de instalar. Uma linha curta por novidade, embaixo de [pt] e de [en]
+# (cada marcador sozinho na linha).
+[pt]
 Tema claro também no gerenciador de arquivos e nos outros apps GTK, na hora, sem reabrir
 Loja, Agenda e Terminal abrem no tema claro ou escuro escolhido na Aparência
 [en]
