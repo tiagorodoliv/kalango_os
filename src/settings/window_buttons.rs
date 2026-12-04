@@ -156,6 +156,60 @@ fn sync_gtk_layout(side: i32) {
     }
 }
 
+/// Chave do VS Code com o estilo da barra de título.
+const VSCODE_TITLEBAR: &str = "\"window.titleBarStyle\"";
+
+/// `settings.json` do VS Code (e derivados) com a barra de título do sistema,
+/// ou `None` se a pessoa já escolheu um valor (nunca troca a escolha dela).
+///
+/// O VS Code (Electron) desenha a própria barra de título no Linux ("custom"),
+/// com botões que não seguem o estilo da Aparência. Com "native" a moldura é a
+/// do labwc. O arquivo é JSON com comentários: a chave entra logo depois da
+/// primeira `{`, sem reescrever o resto.
+pub fn vscode_with_native_titlebar(text: &str) -> Option<String> {
+    if text.contains(VSCODE_TITLEBAR) {
+        return None;
+    }
+    let line = format!("    {VSCODE_TITLEBAR}: \"native\"");
+    let Some(open) = text.find('{') else {
+        // Arquivo vazio (ou só comentários): objeto novo.
+        return Some(format!("{{\n{line}\n}}\n"));
+    };
+    let rest = &text[open + 1..];
+    let empty = rest.trim_start().starts_with('}');
+    let sep = if empty { "" } else { "," };
+    Some(format!("{}\n{line}{sep}{rest}", &text[..=open]))
+}
+
+/// Pastas `User` do VS Code instalado (`.deb`, Flatpak, VSCodium, Code - OSS).
+fn vscode_user_dirs() -> Vec<PathBuf> {
+    let Some(home) = std::env::var_os("HOME").map(PathBuf::from) else { return Vec::new() };
+    let config = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| home.join(".config"));
+    [
+        config.join("Code/User"),
+        config.join("VSCodium/User"),
+        config.join("Code - OSS/User"),
+        home.join(".var/app/com.visualstudio.code/config/Code/User"),
+        home.join(".var/app/com.vscodium.codium/config/VSCodium/User"),
+    ]
+    .into_iter()
+    .filter(|d| d.is_dir())
+    .collect()
+}
+
+/// VS Code com a barra de título do sistema, para os botões seguirem o
+/// estilo da Aparência (vale ao abrir o VS Code de novo).
+fn sync_vscode_titlebar() {
+    for dir in vscode_user_dirs() {
+        let path = dir.join("settings.json");
+        let text = fs::read_to_string(&path).unwrap_or_default();
+        let Some(new) = vscode_with_native_titlebar(&text) else { continue };
+        if let Err(err) = fs::write(&path, new) {
+            eprintln!("kalango-shell: barra de título do VS Code ({}): {err}", path.display());
+        }
+    }
+}
+
 /// Largura, altura e espaço entre os botões.
 fn size(style: usize) -> (u32, u32, u32) {
     match style {
@@ -281,6 +335,7 @@ fn theme_dir() -> Option<PathBuf> {
 /// `rc.xml` e o lado dos botões do GTK.
 pub fn apply(style: i32, side: i32, accent: &str) {
     sync_gtk_layout(side);
+    sync_vscode_titlebar();
     let style = style.clamp(0, STYLES.len() as i32 - 1) as usize;
     if style == 0 {
         // Botões do próprio labwc; o lado só vai para o rc.xml se não for o padrão.
@@ -320,6 +375,18 @@ mod tests {
         assert_eq!(layout(1), "icon:iconify,max,close");
         assert_eq!(gtk_layout(0), "close,minimize,maximize:");
         assert_eq!((natural_side(1), natural_side(3)), (0, 1));
+    }
+
+    #[test]
+    fn barra_de_titulo_do_vscode() {
+        let k = "\"window.titleBarStyle\": \"native\"";
+        assert_eq!(vscode_with_native_titlebar("").unwrap(), format!("{{\n    {k}\n}}\n"));
+        assert_eq!(vscode_with_native_titlebar("{}").unwrap(), format!("{{\n    {k}}}"));
+        let antes = "// meu\n{\n    \"editor.fontSize\": 14 // x\n}\n";
+        let depois = vscode_with_native_titlebar(antes).unwrap();
+        assert_eq!(depois, format!("// meu\n{{\n    {k},\n    \"editor.fontSize\": 14 // x\n}}\n"));
+        // Escolha da pessoa (qualquer valor) fica como está.
+        assert!(vscode_with_native_titlebar("{\"window.titleBarStyle\": \"custom\"}").is_none());
     }
 
     #[test]
