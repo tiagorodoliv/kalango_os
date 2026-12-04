@@ -60,3 +60,12 @@ libwayland-dev:amd64`, rode `cargo build --release --locked --target
 x86_64-unknown-linux-gnu` com `CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=x86_64-linux-gnu-gcc`,
 `PKG_CONFIG_ALLOW_CROSS=1` e `PKG_CONFIG_LIBDIR=/usr/lib/x86_64-linux-gnu/pkgconfig:/usr/share/pkgconfig`.
 O binário sai contra a glibc do trixie, como o do `build.sh`.
+
+## Cache (CDN)
+
+O apt em `https://kalangos.org/apt` manda `Cache-Control: no-cache` nos índices
+(`dists/`, assinados: um índice velho faria o apt dar erro de hash) e cache de
+1 ano, `immutable`, nos `.deb` (`pool/`, um nome por versão). Trecho do nginx em
+`nginx-kalangos-org-apt.conf` (aplicado no VPS em 2026-12-04). Com o Cloudflare na
+frente, é preciso uma Cache Rule para `/apt/pool/` (o Cloudflare não guarda `.deb`
+sozinho); as ISOs passam de 512 MB e não entram no cache do plano grátis.
