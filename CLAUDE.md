@@ -318,10 +318,15 @@ Comentários, docs e commits seguem as preferências globais do Tiago (pt-BR, Co
   `labwc::rc_xml_gerado_e_bem_formado`. Trocar dock ↔ faixa fecha o processo antigo na hora (antes ficava aberto).
 - **Captura de tela sem grim:** `src` de um capturador wlr-screencopy mínimo no scratchpad da sessão de
   2026-11-17 (wayland-client + png do projeto); compilar de novo se precisar.
-- **Compilar nesta máquina KalangOS (desktop do Tiago, RX 570, 2560×1080, só cabo):** Rust em `~/.cargo` e os
-  `-dev` que faltam extraídos sem root em `~/.local/kalango-build` (`. ~/.local/kalango-build/env.sh; cargo build
-  --profile vm`). O binário daqui roda no KalangOS. Teste `launcher::apps::programas_dos_fixados` falha onde não há
-  `htop`.
+- **Compilar nesta máquina KalangOS (desktop X79 do Tiago, RX 570, 2560×1080, só cabo; formatada em 2026-12-04, kernel
+  HWE):** o VS Code agora é o **Flatpak** (`com.visualstudio.code`): o Claude roda dentro do sandbox (SDK Freedesktop,
+  glibc 2.44) e não pode usar `flatpak-spawn --host`. Rust em `~/.cargo` (rustup, sem mexer no PATH).
+  `. ~/.local/kalango-build/env.sh; cargo build --profile vm` → `target/trixie/vm/kalango_os`, que roda no KalangOS:
+  o `env.sh` liga o `cc-trixie`, que linka com `--sysroot=/run/host` (o `/usr` do host, glibc 2.41, exposto pelo
+  Flatpak) e o `libfontconfig.so` do host. Sem o `env.sh` (`. ~/.cargo/env`) compila para o próprio sandbox
+  (`cargo test`, snapshot). Instalar em `/usr/local/bin` precisa de root: fica com o Tiago. VPN `kalango-vpn`
+  (10.8.0.7, `~/kalango-vpn.conf`); servidor `ssh root@10.8.0.1`. O `CLAUDE.local.md` se perdeu na formatação.
+  Teste `launcher::apps::programas_dos_fixados` falha onde não há `htop`.
 - **Senhas e PIN (2026-11-16):** `/usr/local/lib/kalango/pam-kalango.sh ligar` (hook `0170` + postinst do pacote; prerm
   desfaz): desvia `/usr/share/pam-configs/unix` para `/usr/share/kalango/pam-unix.debian` (**fora** da pasta: o
   pam-auth-update lê todo arquivo de lá) e gera o nosso sem `obscure`, com `minlen=1` (o padrão do pam_unix é 6) e
@@ -386,6 +391,11 @@ Comentários, docs e commits seguem as preferências globais do Tiago (pt-BR, Co
   pela entrada padrão): conta nova com pasta 700 e grupos de desktop (+`sudo` se administrador); recusa remover/
   rebaixar a si mesmo, o último administrador e quem está com sessão aberta. A tela de login mostra todas as contas
   (`Shell.login-users`). Testar o pkexec com as Configurações abertas pela sessão gráfica (pela SSH não há agente).
+  **Foto da conta (2026-12-04):** `src/common/face.rs`; "Escolher foto" (zenity) grava `~/.face` (PNG 256 px) e
+  passa ao AccountsService por `gdbus` (`SetIconFile`, sem senha); a foto lida de `/var/lib/AccountsService/icons/<conta>`
+  (a tela de login lê como `_greetd`) é recortada em círculo no Rust (o renderer de software não recorta imagem).
+  O VS Code segue os botões das janelas com `window.titleBarStyle: native` (`window_buttons::sync_vscode_titlebar`,
+  só se a pessoa não escolheu) e o Ptyxis (`org.gnome.Ptyxis`) é o "Terminal" da dock.
 - **Trocar de usuário sem fechar a sessão (2026-11-14), como no Ubuntu:** `kalango-trocar-usuario` (tela de
   bloqueio, painel rápido) bloqueia e abre `kalango-trocar@N.service` (greetd extra, `/etc/greetd/trocar.toml`,
   `--vt N`, N = 8 a 12; reusa um VT com tela de login sem ninguém). Polkit `50-kalango-trocar.rules`: sessão local
