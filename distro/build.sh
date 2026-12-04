@@ -218,6 +218,11 @@ no_builder "sh /work/powerbar.sh compilar /work/powerbar.tar.gz /work/iso/config
 # (config/archives) e no sistema instalado (preferences.d, para continuar
 # recebendo os kernels novos).
 LB_EXTRA=""
+# Sem o GNOME (distro/apt/kalango-sem-gnome.pref): o Shotwell puxava o gdm3, que
+# tomava o lugar da tela de login do KalangOS. Vale na montagem e no instalado.
+mkdir -p "$BUILDER/work/iso/config/archives" "$BUILDER/work/iso/config/includes.chroot/etc/apt/preferences.d"
+cp "$DISTRO/apt/kalango-sem-gnome.pref" "$BUILDER/work/iso/config/archives/kalango-sem-gnome.pref.chroot"
+cp "$DISTRO/apt/kalango-sem-gnome.pref" "$BUILDER/work/iso/config/includes.chroot/etc/apt/preferences.d/kalango-sem-gnome.pref"
 if [ "$EDICAO" = hwe ]; then
 	LB_EXTRA="--backports true"
 	PREF="$DISTRO/edicoes/hwe.pref"

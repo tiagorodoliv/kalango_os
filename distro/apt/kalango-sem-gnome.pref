@@ -1,0 +1,14 @@
+# KalangOS: sem o GNOME (a interface é o kalango-shell; a tela de login, o greetd).
+#
+# O Shotwell (app Fotos) aceita qualquer portal de desktop
+# ("xdg-desktop-portal-gnome | xdg-desktop-portal-backend") e o apt escolhia o
+# do GNOME, que recomenda o gnome-shell, que recomenda o gdm3. O gdm3, ao ser
+# instalado, se fazia a tela de login no lugar do greetd: a ISO 0.1.1-20 abria
+# o GNOME e não o KalangOS, e quem atualizava pelo apt também podia cair nele.
+# Bloqueados aqui, o apt usa o xdg-desktop-portal-gtk, que o KalangOS já traz.
+#
+# Vai para a montagem da ISO (config/archives), para o sistema instalado e,
+# pelo pacote kalango-shell, para quem só atualiza (/etc/apt/preferences.d).
+Package: gdm3 gnome-shell xdg-desktop-portal-gnome
+Pin: release *
+Pin-Priority: -1

@@ -97,6 +97,9 @@ done
 # Ícones claros (Flat-Remix-Blue-Light e Kalango-*-Claro) para o tema Claro:
 # as variantes escuras somem no fundo branco.
 sh "$DISTRO/icones/claros.sh" "$P/usr/share/icons" "$DISTRO/.cache"
+# Sem o GNOME (distro/apt/kalango-sem-gnome.pref): o postinst a põe em
+# /etc/apt/preferences.d. O Shotwell puxava o gdm3, que tomava a tela de login.
+install -D -m 0644 "$DISTRO/apt/kalango-sem-gnome.pref" "$P/usr/share/kalango/apt/kalango-sem-gnome.pref"
 # Sem escrita para grupo/outros (as cópias do repositório vêm com 775/664).
 chmod -R go-w "$P"
 
@@ -110,6 +113,7 @@ Section: x11
 Priority: optional
 Depends: labwc, libc6, foot, zsh, zsh-autosuggestions, zsh-syntax-highlighting, fonts-droid-fallback, grim, wf-recorder, wl-clipboard, ufw, playerctl, brightnessctl, ptyxis, kalango-papeis-de-parede
 Recommends: sound-theme-freedesktop, steam-devices, shotwell, celluloid
+Conflicts: gdm3
 Installed-Size: $(du -sk "$P/usr" | cut -f1)
 Homepage: https://github.com/tiagorodoliv/kalango_os
 Description: Interface do KalangOS (barra, dock, menu e Configurações)
@@ -124,6 +128,26 @@ cat >"$P/DEBIAN/postinst" <<'POST'
 set -e
 
 if [ "$1" = configure ]; then
+	# Sem o GNOME: o Shotwell (recomendado acima) puxava o gdm3 pelo portal do
+	# GNOME, e o gdm3 virava a tela de login no lugar do greetd. O Conflicts
+	# tira o gdm3 de quem já o recebeu; a regra do apt impede que volte e que
+	# o gnome-shell venha junto.
+	install -D -m 0644 /usr/share/kalango/apt/kalango-sem-gnome.pref \
+		/etc/apt/preferences.d/kalango-sem-gnome.pref
+	# Tela de login de volta para o greetd (o KalangOS), se outra a tomou.
+	if [ -f /usr/lib/systemd/system/greetd.service ]; then
+		dm=$(readlink -f /etc/systemd/system/display-manager.service 2>/dev/null || true)
+		case "$dm" in
+		*/greetd.service) ;;
+		*)
+			rm -f /etc/systemd/system/display-manager.service
+			systemctl enable greetd.service >/dev/null 2>&1 ||
+				ln -sf /usr/lib/systemd/system/greetd.service /etc/systemd/system/display-manager.service
+			[ -d /etc/X11 ] && echo /usr/sbin/greetd >/etc/X11/default-display-manager
+			;;
+		esac
+	fi
+
 	# Senhas de qualquer tamanho e PIN de login/desbloqueio (PAM).
 	sh /usr/local/lib/kalango/pam-kalango.sh ligar
 
