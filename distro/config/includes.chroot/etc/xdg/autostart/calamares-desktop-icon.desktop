@@ -1,0 +1,10 @@
+# KalangOS: desligado. O calamares-settings-debian põe na área de trabalho da
+# ISO live um "calamares-install-debian" (add-calamares-desktop-icon), que
+# aparecia ao lado do nosso "Instalar KalangOS" (ui/components/install_icon.slint).
+# Mesmo nome do arquivo do pacote: este o substitui na ISO.
+[Desktop Entry]
+Type=Application
+Name=Calamares desktop icon
+Exec=true
+Hidden=true
+NoDisplay=true
