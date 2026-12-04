@@ -245,6 +245,7 @@ pub fn install(ui: &AppWindow) {
         .ok()
         .and_then(|p| first_human_user(&p))
         .unwrap_or_else(|| ("user".into(), tr("User", "Usuário").into()));
+    shell.set_user_photo(crate::common::face::photo_or_empty(&user));
     shell.set_login_user(user.into());
     shell.set_user_initial(initial(&name).into());
     shell.set_user_name(name.into());
@@ -321,6 +322,7 @@ pub fn install(ui: &AppWindow) {
         let Some(ui) = weak.upgrade() else { return };
         let shell = ui.global::<Shell>();
         let name = display_name(&user);
+        shell.set_user_photo(crate::common::face::photo_or_empty(&user));
         shell.set_login_user(user);
         shell.set_user_initial(initial(&name).into());
         shell.set_user_name(name.into());
@@ -400,6 +402,7 @@ fn refresh_sessions(ui: &AppWindow) {
         .into_iter()
         .map(|p| LoginUser {
             initial: initial(&p.name).into(),
+            photo: crate::common::face::photo_or_empty(&p.login),
             session: sessions.get(&p.login).cloned().unwrap_or_default().into(),
             login: p.login.into(),
             name: p.name.into(),

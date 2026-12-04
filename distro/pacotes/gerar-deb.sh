@@ -111,7 +111,7 @@ Architecture: amd64
 Maintainer: KalangOS <repo@kalangos.org>
 Section: x11
 Priority: optional
-Depends: labwc, libc6, foot, zsh, zsh-autosuggestions, zsh-syntax-highlighting, fonts-droid-fallback, grim, wf-recorder, wl-clipboard, ufw, playerctl, brightnessctl, ptyxis, kalango-papeis-de-parede
+Depends: labwc, libc6, foot, zsh, zsh-autosuggestions, zsh-syntax-highlighting, fonts-droid-fallback, grim, wf-recorder, wl-clipboard, ufw, playerctl, brightnessctl, ptyxis, accountsservice, libglib2.0-bin, kalango-papeis-de-parede
 Recommends: sound-theme-freedesktop, steam-devices, shotwell, celluloid
 Conflicts: gdm3
 Installed-Size: $(du -sk "$P/usr" | cut -f1)

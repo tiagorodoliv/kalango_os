@@ -534,6 +534,8 @@ export struct UserAccount {
     /// Nome exibido (GECOS) ou o próprio login.
     name: string,
     initial: string,
+    /// Foto da conta (vazia = inicial).
+    photo: image,
     admin: bool,
     /// É quem está usando agora.
     me: bool,
@@ -576,6 +578,10 @@ export global Accounts {
     callback set-pin(string, string);
     /// Remove o próprio PIN.
     callback remove-pin();
+    /// Escolhe uma imagem (zenity) para a foto da própria conta.
+    callback choose-photo();
+    /// Tira a foto da própria conta (volta a inicial).
+    callback remove-photo();
     /// Login sugerido a partir do nome ("Maria Silva" → "maria").
     pure callback suggest-login(string) -> string;
     /// Login válido e livre ("" = ok; senão, o motivo).

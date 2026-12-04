@@ -1794,3 +1794,12 @@ msgstr "Vídeos"
 
 msgid "Microphone"
 msgstr "Microfone"
+
+msgid "Choose photo"
+msgstr "Escolher foto"
+
+msgid "Change photo"
+msgstr "Trocar foto"
+
+msgid "Remove photo"
+msgstr "Remover foto"

@@ -583,6 +583,7 @@ pub fn install(ui: &AppWindow, mode: Mode) -> Option<Timer> {
         if let Ok(login) = std::env::var("USER") {
             let name = crate::shell::greeter::display_name(&login);
             shell.set_user_initial(crate::shell::greeter::initial(&name).into());
+            shell.set_user_photo(crate::common::face::photo_or_empty(&login));
             shell.set_user_name(name.into());
         }
         if mode == Mode::Launcher {

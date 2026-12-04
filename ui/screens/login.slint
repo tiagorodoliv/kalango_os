@@ -97,6 +97,7 @@ export component LoginScreen inherits Rectangle {
             height: 92px;
             filled: false;
             letter: Shell.user-initial;
+            photo: Shell.user-photo;
         }
 
         if !root.editing-user: Text {
@@ -288,6 +289,7 @@ export component LoginScreen inherits Rectangle {
                     height: 28px;
                     y: 8px;
                     letter: u.initial;
+                    photo: u.photo;
                     filled: u.login == Shell.login-user;
                 }
                 Text {

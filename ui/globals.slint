@@ -120,6 +120,8 @@ export struct LoginUser {
     login: string,
     name: string,
     initial: string,
+    /// Foto da conta (vazia = inicial).
+    photo: image,
     /// Sessão aberta dessa conta ("" = nenhuma): escolher volta para ela.
     session: string,
 }
@@ -218,6 +220,8 @@ export global Shell {
     in property <string> user-name: @tr("User");
     /// Letra do avatar (inicial do nome).
     in property <string> user-initial: "U";
+    /// Foto da conta (`src/common/face.rs`; vazia = inicial).
+    in property <image> user-photo;
 
     // --- Tela de login de verdade (greeter do greetd, `src/shell/greeter.rs`) ---
 

@@ -133,9 +133,12 @@ export component SectionLabel inherits Text {
     letter-spacing: 2px;
 }
 
-/// Avatar circular com a inicial do usuário.
+/// Avatar circular com a inicial do usuário ou a foto da conta
+/// (`src/common/face.rs`, já recortada em círculo).
 export component Avatar inherits Rectangle {
     in property <string> letter: "U";
+    /// Foto da conta (vazia = inicial).
+    in property <image> photo;
     /// Preenchido (rodapé do launcher) ou contornado (tela de login).
     in property <bool> filled: true;
 
@@ -146,7 +149,17 @@ export component Avatar inherits Rectangle {
     border-width: root.filled ? 0 : 2px;
     border-color: Theme.accent;
 
-    Text {
+    if root.photo.width > 0: Image {
+        // Contornado: a foto fica dentro do anel de destaque.
+        property <length> inset: root.filled ? 0 : root.border-width + 2px;
+        x: self.inset;
+        y: self.inset;
+        width: root.width - 2 * self.inset;
+        height: root.height - 2 * self.inset;
+        source: root.photo;
+        image-fit: contain;
+    }
+    if root.photo.width == 0: Text {
         text: root.letter;
         color: root.filled ? Theme.on-accent : Theme.accent;
         font-family: Theme.sans;

@@ -191,6 +191,7 @@ fn load(me: &str) -> (UserAccount, Vec<UserAccount>, bool) {
         login: p.login.clone().into(),
         name: p.name.clone().into(),
         initial: initial(&p.name).into(),
+        photo: crate::common::face::photo_or_empty(&p.login),
         admin: admins.contains(&p.login),
         me: p.login == me,
         signed_in: online.contains(&p.login),
@@ -200,6 +201,7 @@ fn load(me: &str) -> (UserAccount, Vec<UserAccount>, bool) {
         login: me.into(),
         name: crate::shell::greeter::display_name(me).into(),
         initial: initial(&crate::shell::greeter::display_name(me)).into(),
+        photo: crate::common::face::photo_or_empty(me),
         admin: admins.contains(me),
         me: true,
         signed_in: true,
@@ -461,6 +463,24 @@ fn run(ui: &AppWindow, success: &'static str, work: impl FnOnce() -> Result<(), 
     });
 }
 
+/// Escolhe uma imagem para a foto da conta (zenity, começando em Imagens).
+fn pick_image() -> Option<std::path::PathBuf> {
+    let title = tr("Choose a photo", "Escolha uma foto");
+    let filter = tr("Images", "Imagens");
+    let mut cmd = Command::new("zenity");
+    cmd.args([
+        "--file-selection".to_string(),
+        format!("--title={title}"),
+        format!("--file-filter={filter} | *.jpg *.jpeg *.png *.webp *.JPG *.JPEG *.PNG *.WEBP"),
+    ]);
+    if let Some(pictures) = std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join("Pictures")).filter(|p| p.is_dir()) {
+        cmd.arg(format!("--filename={}/", pictures.display()));
+    }
+    let out = cmd.stdin(Stdio::null()).stderr(Stdio::null()).output().ok()?;
+    let path = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    (out.status.success() && !path.is_empty()).then(|| path.into())
+}
+
 /// Liga a página Usuários (só nas Configurações).
 pub fn install(ui: &AppWindow, mode: Mode) {
     if mode != Mode::Settings {
@@ -497,6 +517,27 @@ pub fn install(ui: &AppWindow, mode: Mode) {
     a.on_remove_pin(move || {
         let Some(ui) = weak.upgrade() else { return };
         run(&ui, tr("PIN removed.", "PIN removido."), remove_own_pin);
+    });
+
+    let weak = ui.as_weak();
+    a.on_choose_photo(move || {
+        let Some(ui) = weak.upgrade() else { return };
+        let a = ui.global::<Accounts>();
+        if a.get_busy() {
+            return;
+        }
+        run(&ui, tr("Photo saved.", "Foto salva."), || {
+            // Cancelar no zenity não é erro (a mensagem fica vazia).
+            match pick_image() {
+                Some(file) => crate::common::face::set_own(&file),
+                None => Err(String::new()),
+            }
+        });
+    });
+    let weak = ui.as_weak();
+    a.on_remove_photo(move || {
+        let Some(ui) = weak.upgrade() else { return };
+        run(&ui, tr("Photo removed.", "Foto removida."), crate::common::face::remove_own);
     });
 
     let weak = ui.as_weak();

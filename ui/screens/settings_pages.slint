@@ -1440,6 +1440,8 @@ component AccountRow inherits Rectangle {
     in property <bool> divider: true;
     in property <bool> clickable: false;
     in property <bool> selected: false;
+    /// Espaço à direita para botões por cima da linha (foto da conta).
+    in property <length> trailing: 56px;
     callback clicked();
     height: 64px;
     background: root.selected ? Theme.accent-soft : touch.has-hover && root.clickable ? Theme.tile-hover : transparent;
@@ -1449,11 +1451,12 @@ component AccountRow inherits Rectangle {
         width: 40px;
         height: 40px;
         letter: root.account.initial;
+        photo: root.account.photo;
         filled: root.account.me;
     }
     VerticalLayout {
         x: 76px;
-        width: parent.width - self.x - 56px;
+        width: parent.width - self.x - root.trailing;
         alignment: center;
         spacing: 3px;
         Text { text: root.account.name; color: Theme.text; font-family: Theme.sans; font-size: 14.5px; font-weight: 600; overflow: elide; }
@@ -1570,7 +1573,25 @@ export component UsersPage inherits Rectangle {
             SectionLabel { text: @tr("YOUR ACCOUNT"); }
             Panel {
                 height: 64px;
-                AccountRow { account: Accounts.me; divider: false; }
+                AccountRow { account: Accounts.me; divider: false; trailing: photo-buttons.width + 28px; }
+                // Foto da conta (tela de login, menu, tela de bloqueio).
+                photo-buttons := HorizontalLayout {
+                    x: parent.width - self.preferred-width - 14px;
+                    width: self.preferred-width;
+                    alignment: end;
+                    spacing: 8px;
+                    padding-top: 13px;
+                    padding-bottom: 13px;
+                    if Accounts.me.photo.width > 0: PillButton {
+                        text: @tr("Remove photo");
+                        clicked => { Accounts.remove-photo(); }
+                    }
+                    PillButton {
+                        text: Accounts.me.photo.width > 0 ? @tr("Change photo") : @tr("Choose photo");
+                        enabled: !Accounts.busy;
+                        clicked => { Accounts.choose-photo(); }
+                    }
+                }
             }
             HorizontalLayout {
                 alignment: start;
@@ -1579,6 +1600,7 @@ export component UsersPage inherits Rectangle {
                     text: @tr("Change password");
                     clicked => { root.open-form(Accounts.form == "password" ? "" : "password"); }
                 }
+
                 // PIN (como o do Windows Hello): só na sessão do KalangOS.
                 if Accounts.pin-state != "": PillButton {
                     text: Accounts.pin-state == "sem" ? @tr("Set up PIN") : @tr("Change PIN");

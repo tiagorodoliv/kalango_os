@@ -327,11 +327,19 @@ fn main() {
             login: login.into(),
             name: name.into(),
             initial: name[..1].into(),
+            photo: Default::default(),
             admin,
             me,
             signed_in,
         };
-        a.set_me(acc("ana", "Ana Souza", true, true, true));
+        // Foto de exemplo na própria conta (Usuários → Escolher foto).
+        let mut me = acc("ana", "Ana Souza", true, true, true);
+        if let Ok(img) = image::open(concat!(env!("CARGO_MANIFEST_DIR"), "/ui/brand/kalango-icon.png")) {
+            let mut face = kalango_os::common::face::square(&img, 192);
+            kalango_os::common::face::round(&mut face);
+            me.photo = slint::Image::from_rgba8(slint::SharedPixelBuffer::clone_from_slice(face.as_raw(), 192, 192));
+        }
+        a.set_me(me);
         a.set_others(slint::ModelRc::from(Rc::new(slint::VecModel::from(vec![
             acc("maria", "Maria Silva", false, false, false),
             acc("joao", "João Souza", true, false, true),
