@@ -36,7 +36,9 @@ pub use crate::launcher::apps::WINDOW_PREFIX;
 /// `app_id` das janelas de cada app do catálogo (sem diferenciar maiúsculas).
 const CATALOG: [(&str, &[&str]); 10] = [
     ("files", &["thunar", "org.xfce.thunar"]),
-    ("terminal", &["foot", "footclient"]),
+    // O terminal da dock é o `kalango-terminal`: Ptyxis (app_id
+    // org.gnome.Ptyxis) e, sem ele, o foot.
+    ("terminal", &["org.gnome.ptyxis", "ptyxis", "foot", "footclient"]),
     ("browser", &["firefox-esr", "firefox", "org.mozilla.firefox"]),
     ("code", &["geany", "org.geany.geany", "org.xfce.mousepad", "mousepad"]),
     ("store", &["org.gnome.software", "gnome-software"]),
@@ -427,6 +429,8 @@ mod tests {
         );
         // Catálogo, janelas do shell e app desconhecido.
         assert_eq!(dock_id_with("firefox-esr", &apps).as_deref(), Some("browser"));
+        // O Ptyxis é o "Terminal" da dock, não um app à parte.
+        assert_eq!(dock_id_with("org.gnome.Ptyxis", &apps).as_deref(), Some("terminal"));
         assert_eq!(dock_id_with("kalango-settings", &apps).as_deref(), Some("settings"));
         assert_eq!(dock_id_with("kalango-dock", &apps), None);
         let calc = desktop::parse(
