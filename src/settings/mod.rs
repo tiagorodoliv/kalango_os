@@ -11,11 +11,13 @@
 //! - [`updates`]: atualizações do sistema e dos apps, sem terminal;
 //! - [`sharing`]: pastas na rede local (Samba) e computadores da rede;
 //! - [`region`]: idioma e teclado;
+//! - [`datetime`]: fuso horário (automático ou escolhido), hora pela internet ou à mão;
 //! - [`terminal`]: temas do terminal (foot);
 //! - [`window_buttons`]: botões das janelas (fechar, maximizar) por estilo.
 
 pub mod appearance;
 pub mod bluetooth;
+pub mod datetime;
 pub mod device;
 pub mod displays;
 pub mod firewall;

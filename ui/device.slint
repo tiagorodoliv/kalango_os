@@ -425,6 +425,32 @@ export global Device {
     in property <string> keyboard-message: "";
     callback set-language(int);
 
+    // --- Data e hora (src/settings/datetime.rs) ---
+    /// Fuso atual para mostrar ("America / Sao Paulo · UTC−03:00").
+    in property <string> tz-name: "America / Sao Paulo · UTC−03:00";
+    /// Fuso automático pela localização (internet).
+    in-out property <bool> tz-auto: false;
+    /// Hora automática pela internet (NTP).
+    in-out property <bool> time-ntp: true;
+    /// Há serviço de NTP instalado (systemd-timesyncd).
+    in property <bool> time-can-ntp: true;
+    /// O relógio já foi acertado pela internet.
+    in property <bool> time-synced: true;
+    /// Data e hora agora ("2026-12-04 14:30"), para o campo da hora manual.
+    in property <string> time-now: "2026-12-04 14:30";
+    in property <bool> time-busy: false;
+    in-out property <string> time-message: "";
+    in property <bool> time-error: false;
+    /// Fusos que combinam com a busca (nomes do tz database).
+    pure callback filter-timezones(string) -> [string];
+    /// Nome do fuso para mostrar ("America/Sao_Paulo" → "America / Sao Paulo").
+    pure callback pretty-timezone(string) -> string;
+    callback set-timezone(string);
+    callback set-auto-timezone(bool);
+    callback set-ntp(bool);
+    /// Acerta a hora à mão ("2026-12-04 14:30").
+    callback set-manual-time(string);
+
     // --- Compartilhamento (src/settings/sharing.rs) ---
     /// Samba e o script de compartilhamento instalados (sessão real).
     in property <bool> sharing-available: false;

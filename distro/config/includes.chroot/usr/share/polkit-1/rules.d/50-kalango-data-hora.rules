@@ -1,0 +1,12 @@
+// KalangOS: Configurações → Idioma e região → Data e hora.
+// Trocar o fuso e ligar/desligar a hora pela internet sem pedir senha a
+// administradores (grupo sudo) na sessão local ativa, como no GNOME/Ubuntu;
+// o fuso automático troca sozinho quando a máquina muda de lugar. Acertar a
+// hora à mão (set-time) continua pedindo a senha.
+polkit.addRule(function (action, subject) {
+	if ((action.id == "org.freedesktop.timedate1.set-timezone" ||
+	     action.id == "org.freedesktop.timedate1.set-ntp") &&
+	    subject.local && subject.active && subject.isInGroup("sudo")) {
+		return polkit.Result.YES;
+	}
+});

@@ -1803,3 +1803,45 @@ msgstr "Trocar foto"
 
 msgid "Remove photo"
 msgstr "Remover foto"
+
+msgid "DATE AND TIME"
+msgstr "DATA E HORA"
+
+msgid "Automatic date and time"
+msgstr "Data e hora automáticas"
+
+msgid "Not available: install systemd-timesyncd"
+msgstr "Indisponível: instale o systemd-timesyncd"
+
+msgid "Off: set the time below"
+msgstr "Desligado: acerte a hora abaixo"
+
+msgid "Set from the internet"
+msgstr "Acertada pela internet"
+
+msgid "Waiting for the internet"
+msgstr "Esperando a internet"
+
+msgid "Automatic time zone"
+msgstr "Fuso horário automático"
+
+msgid "Uses your location on the internet"
+msgstr "Usa sua localização pela internet"
+
+msgid "Time zone"
+msgstr "Fuso horário"
+
+msgid "Change..."
+msgstr "Trocar..."
+
+msgid "Date and time"
+msgstr "Data e hora"
+
+msgid "Year-month-day hours:minutes"
+msgstr "Ano-mês-dia horas:minutos"
+
+msgid "Set"
+msgstr "Acertar"
+
+msgid "Search city or region (e.g. Sao Paulo)"
+msgstr "Buscar cidade ou região (ex.: Sao Paulo)"

@@ -75,6 +75,9 @@ install -D -m 0644 "$INC/usr/lib/systemd/system/kalango-firewall.service" \
 # quem só atualiza pelo apt também recebe as novas.
 mkdir -p "$P/usr/share/polkit-1/actions"
 cp -p "$INC/usr/share/polkit-1/actions/"org.kalango.*.policy "$P/usr/share/polkit-1/actions/"
+# Regras do polkit (fuso e NTP sem senha para administradores: data-hora).
+mkdir -p "$P/usr/share/polkit-1/rules.d"
+cp -p "$INC/usr/share/polkit-1/rules.d/"50-kalango-*.rules "$P/usr/share/polkit-1/rules.d/"
 # Captura de tela no menu de apps ("Todos os apps"; tecla Print).
 install -D -m 0644 "$INC/usr/share/applications/kalango-captura.desktop" \
 	"$P/usr/share/applications/kalango-captura.desktop"
@@ -111,7 +114,7 @@ Architecture: amd64
 Maintainer: KalangOS <repo@kalangos.org>
 Section: x11
 Priority: optional
-Depends: labwc, libc6, foot, zsh, zsh-autosuggestions, zsh-syntax-highlighting, fonts-droid-fallback, grim, wf-recorder, wl-clipboard, ufw, playerctl, brightnessctl, ptyxis, accountsservice, libglib2.0-bin, kalango-papeis-de-parede
+Depends: labwc, libc6, foot, zsh, zsh-autosuggestions, zsh-syntax-highlighting, fonts-droid-fallback, grim, wf-recorder, wl-clipboard, ufw, playerctl, brightnessctl, ptyxis, accountsservice, libglib2.0-bin, systemd-timesyncd | time-daemon, kalango-papeis-de-parede
 Recommends: sound-theme-freedesktop, steam-devices, shotwell, celluloid
 Conflicts: gdm3
 Installed-Size: $(du -sk "$P/usr" | cut -f1)

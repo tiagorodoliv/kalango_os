@@ -78,6 +78,8 @@ pub fn build_mode(mode: Mode) -> Result<(AppWindow, Vec<slint::Timer>), slint::P
     timers.extend(netconfig::install(&ui, mode));
     displays::install(&ui, mode);
     region::install(&ui, mode);
+    timers.extend(crate::settings::datetime::install(&ui, mode));
+    timers.extend(crate::settings::datetime::install_auto(mode));
     sharing::install(&ui, mode);
     crate::settings::firewall::install(&ui, mode);
     timers.extend(crate::settings::shortcuts::install(&ui, mode));

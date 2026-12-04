@@ -2586,6 +2586,10 @@ export component RegionPage inherits Rectangle {
     property <string> key-text;
     property <string> new-name;
     property <string> new-command;
+    /// Escolhendo o fuso (busca aberta).
+    property <bool> tz-picking: false;
+    property <string> tz-query;
+    property <[string]> tz-results;
 
     // Gravou: fecha o editor.
     property <int> saved: Device.shortcut-saved;
@@ -2655,6 +2659,118 @@ export component RegionPage inherits Rectangle {
                         clicked => { Shell.open-app("logout"); }
                     }
                 }
+            }
+
+            // --- Data e hora (src/settings/datetime.rs) ---
+            SectionLabel { text: @tr("DATE AND TIME"); }
+            Panel {
+                height: (Device.time-ntp ? 3 : 4) * 67px;
+                VerticalLayout {
+                    Row {
+                        title: @tr("Automatic date and time");
+                        subtitle: !Device.time-can-ntp ? @tr("Not available: install systemd-timesyncd")
+                            : !Device.time-ntp ? @tr("Off: set the time below")
+                            : Device.time-synced ? @tr("Set from the internet") : @tr("Waiting for the internet");
+                        divider: false;
+                        if Device.time-can-ntp: Toggle {
+                            x: parent.width - self.width - 20px;
+                            checked <=> Device.time-ntp;
+                            toggled(on) => { Device.set-ntp(on); }
+                        }
+                    }
+                    Row {
+                        title: @tr("Automatic time zone");
+                        subtitle: @tr("Uses your location on the internet");
+                        Toggle {
+                            x: parent.width - self.width - 20px;
+                            checked <=> Device.tz-auto;
+                            toggled(on) => {
+                                root.tz-picking = false;
+                                Device.set-auto-timezone(on);
+                            }
+                        }
+                    }
+                    Row {
+                        title: @tr("Time zone");
+                        subtitle: Device.tz-name;
+                        if !Device.tz-auto: PillButton {
+                            x: parent.width - self.width - 20px;
+                            text: root.tz-picking ? @tr("Close") : @tr("Change...");
+                            clicked => {
+                                root.tz-picking = !root.tz-picking;
+                                root.tz-query = "";
+                                root.tz-results = Device.filter-timezones("");
+                            }
+                        }
+                    }
+                    if !Device.time-ntp: Row {
+                        title: @tr("Date and time");
+                        subtitle: @tr("Year-month-day hours:minutes");
+                        HorizontalLayout {
+                            x: parent.width - self.width - 20px;
+                            width: 280px;
+                            spacing: 8px;
+                            padding-top: 14px;
+                            padding-bottom: 14px;
+                            manual-time := FieldBox {
+                                hint: Device.time-now;
+                                accepted => { Device.set-manual-time(self.text != "" ? self.text : Device.time-now); }
+                            }
+                            PillButton {
+                                text: @tr("Set");
+                                enabled: !Device.time-busy;
+                                clicked => { Device.set-manual-time(manual-time.text != "" ? manual-time.text : Device.time-now); }
+                            }
+                        }
+                    }
+                }
+            }
+            // Escolher o fuso: busca + lista.
+            if root.tz-picking && !Device.tz-auto: Panel {
+                height: 46px + min(root.tz-results.length, 7) * 38px + 16px;
+                FieldBox {
+                    x: 12px;
+                    y: 12px;
+                    width: parent.width - 24px;
+                    hint: @tr("Search city or region (e.g. Sao Paulo)");
+                    text <=> root.tz-query;
+                    changed text => { root.tz-results = Device.filter-timezones(self.text); }
+                }
+                Flickable {
+                    x: 6px;
+                    y: 58px;
+                    width: parent.width - 12px;
+                    height: parent.height - self.y - 6px;
+                    content-height: root.tz-results.length * 38px;
+                    for zone[i] in root.tz-results: Rectangle {
+                        y: i * 38px;
+                        height: 38px;
+                        border-radius: 6px;
+                        background: zone-touch.has-hover ? Theme.tile-hover : transparent;
+                        Text {
+                            x: 14px;
+                            width: parent.width - 28px;
+                            text: Device.pretty-timezone(zone);
+                            color: Theme.text;
+                            font-family: Theme.sans;
+                            font-size: 14px;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        zone-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.tz-picking = false;
+                                Device.set-timezone(zone);
+                            }
+                        }
+                    }
+                }
+            }
+            if Device.time-busy || Device.time-message != "": FormHint {
+                error: Device.time-error && !Device.time-busy;
+                wrap: true;
+                text: Device.time-busy ? @tr("Please wait...") : Device.time-message;
             }
 
             // --- Atalhos de teclado ---

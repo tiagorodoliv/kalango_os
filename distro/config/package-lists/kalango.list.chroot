@@ -24,6 +24,8 @@ libfontconfig1
 # Memória comprimida (zram) no lugar do swap em disco: metade da RAM, até
 # 4 GB (padrão do pacote). Faz muita diferença em máquina com 2–4 GB.
 systemd-zram-generator
+# Hora certa pela internet (NTP; sem ele o relógio errava em dual boot)
+systemd-timesyncd
 
 # Apps reais abertos pela dock e pelo menu (ver src/shell/session.rs)
 thunar

@@ -190,6 +190,12 @@ Comentários, docs e commits seguem as preferências globais do Tiago (pt-BR, Co
   (`Theme.dock-trash`, conta em `dock.slint`/`dock::geometry`/`DockMenuView`), cheia/vazia pelo `src/shell/trash.rs`,
   menu com "Esvaziar lixeira" (zenity + `gio trash --empty`). Opções `dock-lixeira` e `area-de-trabalho-icones`
   (em `LEGACY` = false: quem atualiza liga na Aparência/Barra de tarefas).
+- **Data e hora (2026-12-04, Configurações → Idioma e região):** `src/settings/datetime.rs` pelo `timedatectl`: hora
+  automática (NTP; o pacote depende de `systemd-timesyncd | time-daemon`, que faltava: o desktop X79 em dual boot com
+  Windows ficou 3 h atrasado, relógio da placa em hora local), fuso escolhido por busca, hora manual (`set-time`, pede
+  senha) e **fuso automático** (`~/.config/kalango/data-hora.conf`, `fuso-automatico=on`; a área de trabalho consulta
+  `https://geoip.kde.org/v1/calamares` pelo `wget`/`curl` 20 s depois de entrar e a cada hora). Polkit
+  `usr/share/polkit-1/rules.d/50-kalango-data-hora.rules` (no pacote): fuso e NTP sem senha para o grupo sudo.
 - **Atalhos de teclado (2026-11-18, Configurações → Idioma e região):** `src/settings/shortcuts.rs` + `RegionPage`
   (agora com rolagem). Atalhos padrão com tecla trocável (`shortcuts::DEFAULTS`: menu, terminal, arquivos, navegador,
   bloquear, layouts, captura, foto da tela, gravar) e atalhos próprios (nome, comando, tecla). Arquivo
