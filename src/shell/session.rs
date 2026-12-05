@@ -65,7 +65,7 @@ impl Mode {
                 "--dock" => mode = Mode::Dock,
                 "--dock-gatilho" => mode = Mode::DockTrigger,
                 a if a.starts_with("--fundo=") => mode = Mode::Fundo,
-                a if a == "--alternar" || a.starts_with("--alternar=") => mode = Mode::Switcher,
+                a if a == "--alternar" || a.starts_with("--alternar=") || a == "--encaixe" => mode = Mode::Switcher,
                 a if a.starts_with("--menu-dock=") => mode = Mode::DockMenu,
                 "--calendario" => mode = Mode::Calendar,
                 "--calculadora" => mode = Mode::Calculator,

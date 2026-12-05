@@ -1851,3 +1851,6 @@ msgstr "Escolha uma imagem ou use uma foto sua."
 
 msgid "Choose file..."
 msgstr "Escolher arquivo..."
+
+msgid "Choose a window for this side"
+msgstr "Escolha uma janela para este lado"

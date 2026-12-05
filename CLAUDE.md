@@ -233,6 +233,18 @@ Comentários, docs e commits seguem as preferências globais do Tiago (pt-BR, Co
   controle não conta como atividade para o labwc e a tela apagava no meio do jogo. **Pendente:** o Steam troca o controle
   para a "configuração da área de trabalho" (app 413080, modo mouse) quando acha que o jogo perdeu o foco; no Far Cry 5
   "Desativar Steam Input" resolveu. Investigar qual janela do shell rouba o foco (suspeita: a dock reabrindo).
+- **Encaixe como no Windows 11 (2026-12-05):** `<resistance>` com `screenEdgeStrength`/`windowEdgeStrength` 0 no rc.xml
+  (e `labwc::ensure_resistance` para ISO antiga): com o padrão de 20 px a janela parava na borda da **área útil** (barra,
+  dock) e o mouse seguia sem ela ("perdia a referência"). **Assistente de encaixe** (Snap Assist, `src/shell/snap_assist.rs`):
+  o labwc 0.8.3 não avisa ninguém do encaixe por arrasto (o `Release` do mouse não dispara depois de um Move, nenhum
+  protocolo dá a posição das janelas), então o KalangOS tem **labwc próprio**: `distro/labwc/kalango-snap-hook.patch`
+  roda `$LABWC_SNAP_HOOK <lado|região> <monitor>` depois do encaixe (`kalango-session` exporta
+  `LABWC_SNAP_HOOK="kalango-shell --encaixe"`); pacote `labwc_0.8.3-1+kalangoN` por `distro/labwc/gerar-deb.sh` (sudo,
+  builder do build.sh, quilt + dch; não rodar junto com o build.sh). Super+←/→ encaixam e chamam o mesmo comando. O
+  pedido vai para o processo do Alt+Tab (`Request::Assist`), que mostra as outras janelas em cartões na metade livre
+  (`SnapAssist` em `switcher.slint`, `Switcher.assist-side` e `area-*` = margens do labwc); escolhida, `Tracker::activate`
+  e, com ela em foco, `wtype -k XF86Launch5..8` (atalhos escondidos com `SnapToEdge` no rc.xml; o labwc aceita atalho de
+  teclado virtual). Quartos e maximizar não têm assistente. Pendente: divisória que redimensiona as duas janelas.
 - **Tela cheia sem dock (2026-11-18):** `toplevels` lê o estado 3 (tela cheia); app em foco em tela cheia →
   `Shell.app-fullscreen` → `dock::install` fecha a dock em janela própria/faixa (sem mexer no rc.xml) e reabre depois.
 - **Ícones em pixel inteiro:** `AppIcon` arredonda tamanho e posição (frações deformavam a borda dos ícones).

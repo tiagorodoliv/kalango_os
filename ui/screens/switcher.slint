@@ -21,6 +21,14 @@ export global Switcher {
     callback choose(int);
     /// Clique fora: fecha sem trocar.
     callback cancel();
+    /// Assistente de encaixe (`src/shell/snap_assist.rs`): lado livre onde as
+    /// janelas aparecem (1 esquerda, 2 direita, 3 em cima, 4 embaixo); 0 = Alt+Tab.
+    in property <int> assist-side;
+    /// Área útil da tela (margens do labwc: barra em cima, dock).
+    in property <length> area-top;
+    in property <length> area-bottom;
+    in property <length> area-left;
+    in property <length> area-right;
 }
 
 /// Ícone do app (do tema, com cor própria, ou de traço na cor do app, ou a inicial).
@@ -47,6 +55,98 @@ component AppIcon inherits Rectangle {
     }
 }
 
+/// Assistente de encaixe, como o Snap Assist do Windows 11: as outras janelas
+/// em cartões na metade livre da tela (dentro da área útil, entre a barra e a
+/// dock). Clicar num cartão põe a janela lá; clicar fora ou Esc fecha.
+component SnapAssist inherits Rectangle {
+    property <length> gap: 8px;
+    property <length> ux: Switcher.area-left;
+    property <length> uy: Switcher.area-top;
+    property <length> uw: root.width - Switcher.area-left - Switcher.area-right;
+    property <length> uh: root.height - Switcher.area-top - Switcher.area-bottom;
+    /// Metade da esquerda ou da direita (senão, a de cima ou a de baixo).
+    property <bool> side-by-side: Switcher.assist-side <= 2;
+    property <int> n: Switcher.items.length;
+    property <length> card-w: 196px;
+    property <length> card-h: 148px;
+    property <length> spacing: 16px;
+
+    area := Rectangle {
+        x: (Switcher.assist-side == 2 ? root.ux + root.uw / 2 : root.ux) + root.gap;
+        y: (Switcher.assist-side == 4 ? root.uy + root.uh / 2 : root.uy) + root.gap;
+        width: (root.side-by-side ? root.uw / 2 : root.uw) - 2 * root.gap;
+        height: (root.side-by-side ? root.uh : root.uh / 2) - 2 * root.gap;
+        border-radius: 14px;
+        background: Theme.panel-solid.with-alpha(0.86);
+        border-width: 2px;
+        border-color: Theme.accent.with-alpha(0.55);
+
+        property <int> cols: max(1, min(root.n, floor((self.width - 48px + root.spacing) / (root.card-w + root.spacing))));
+        property <int> rows: ceil(root.n / self.cols);
+        property <length> grid-w: self.cols * root.card-w + (self.cols - 1) * root.spacing;
+        property <length> grid-h: self.rows * root.card-h + (self.rows - 1) * root.spacing;
+        property <length> grid-y: max(60px, (self.height - self.grid-h) / 2);
+
+        Text {
+            x: 24px;
+            y: 20px;
+            width: parent.width - 48px;
+            text: @tr("Choose a window for this side");
+            color: Theme.text-muted;
+            font-family: Theme.sans;
+            font-size: 14px;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+
+        for item[i] in Switcher.items: Rectangle {
+            x: (parent.width - parent.grid-w) / 2 + mod(i, parent.cols) * (root.card-w + root.spacing);
+            y: parent.grid-y + floor(i / parent.cols) * (root.card-h + root.spacing);
+            width: root.card-w;
+            height: root.card-h;
+            border-radius: 12px;
+            background: card-touch.has-hover ? Theme.tile-hover : i == Switcher.selected ? Theme.accent.with-alpha(0.16) : Theme.tile;
+            border-width: i == Switcher.selected || card-touch.has-hover ? 2px : 1px;
+            border-color: i == Switcher.selected || card-touch.has-hover ? Theme.accent : Theme.border;
+
+            AppIcon {
+                x: (parent.width - self.width) / 2;
+                y: 20px;
+                app: item.app;
+                size: 56px;
+                opacity: item.minimized ? 0.55 : 1;
+            }
+            Text {
+                x: 12px;
+                y: 88px;
+                width: parent.width - 24px;
+                text: item.app.name;
+                color: Theme.text;
+                font-family: Theme.sans;
+                font-size: 13px;
+                font-weight: 600;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+            Text {
+                x: 12px;
+                y: 110px;
+                width: parent.width - 24px;
+                text: item.title;
+                color: Theme.text-muted;
+                font-family: Theme.sans;
+                font-size: 12px;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+            card-touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { Switcher.choose(i); }
+            }
+        }
+    }
+}
+
 /// Painel do Alt+Tab: uma fileira de janelas no centro da tela, com o ícone
 /// do app e o título da escolhida embaixo (como no Ubuntu).
 export component SwitcherView inherits Rectangle {
@@ -57,7 +157,9 @@ export component SwitcherView inherits Rectangle {
 
     TouchArea { clicked => { Switcher.cancel(); } }
 
-    panel := Rectangle {
+    if Switcher.assist-side != 0: SnapAssist { }
+
+    if Switcher.assist-side == 0: Rectangle {
         opacity: Shell.switcher-reveal ? 1 : 0;
         width: root.n * root.tile + 32px;
         height: root.tile + 66px;

@@ -82,6 +82,27 @@ pub fn margins_of(xml: &str) -> Option<Margins> {
     Some(Margins { bottom: read("bottom"), left: read("left"), right: read("right") })
 }
 
+/// Margem de cima da tag `<margin>` (a barra), 35 px sem a tag.
+pub fn top_margin_of(xml: &str) -> u32 {
+    margin_tag(xml)
+        .and_then(|(start, end)| {
+            let tag = &xml[start..end];
+            let p = tag.find(" top=\"")?;
+            tag[p + 6..].split('"').next()?.trim().parse().ok()
+        })
+        .unwrap_or(35)
+}
+
+/// Margens que o labwc usa agora: a de cima e as da dock, do `rc.xml` do
+/// usuário (o gerado pelo shell) ou, sem ele, do sistema.
+pub fn current_margins() -> (u32, Margins) {
+    let xml = user_rc()
+        .and_then(|p| fs::read_to_string(p).ok())
+        .or_else(|| system_rc().and_then(|p| fs::read_to_string(p).ok()))
+        .unwrap_or_default();
+    (top_margin_of(&xml), margins_of(&xml).unwrap_or_default())
+}
+
 /// Põe a marca da cópia gerada logo depois da declaração `<?xml ?>`.
 pub fn with_mark(xml: &str) -> String {
     match xml.find("?>") {
@@ -326,6 +347,56 @@ const CAPTURE_RULE: &str = r#"    <windowRule identifier="kalango-captura"
     </windowRule>
 "#;
 
+/// Atalhos do assistente de encaixe (entraram depois: ISO antiga não tem).
+/// Mesmo texto do `rc.xml` do sistema.
+const SNAP_KEYS: &str = r#"    <keybind key="W-Left">
+      <action name="SnapToEdge" direction="left" />
+      <action name="Execute" command="kalango-shell --encaixe left" />
+    </keybind>
+    <keybind key="W-Right">
+      <action name="SnapToEdge" direction="right" />
+      <action name="Execute" command="kalango-shell --encaixe right" />
+    </keybind>
+    <keybind key="XF86Launch5"><action name="SnapToEdge" direction="left" /></keybind>
+    <keybind key="XF86Launch6"><action name="SnapToEdge" direction="right" /></keybind>
+    <keybind key="XF86Launch7"><action name="SnapToEdge" direction="up" /></keybind>
+    <keybind key="XF86Launch8"><action name="SnapToEdge" direction="down" /></keybind>
+"#;
+
+/// Põe os atalhos do assistente de encaixe antes do `</keyboard>`, se ainda
+/// não houver.
+fn ensure_snap_keys(xml: &str) -> String {
+    if xml.contains("kalango-shell --encaixe") {
+        return xml.to_string();
+    }
+    match xml.rfind("</keyboard>") {
+        Some(at) => format!("{}{SNAP_KEYS}  {}", xml[..at].trim_end_matches(' '), &xml[at..]),
+        None => xml.to_string(),
+    }
+}
+
+/// Resistência das bordas desligada (entrou depois: ISO antiga não tem).
+const RESISTANCE: &str = "  <resistance>
+    <screenEdgeStrength>0</screenEdgeStrength>
+    <windowEdgeStrength>0</windowEdgeStrength>
+    <unSnapThreshold>10</unSnapThreshold>
+  </resistance>
+";
+
+/// Põe a `<resistance>` sem ímã nas bordas depois do `<snapping>`, se ainda não
+/// houver: com a padrão a janela parava na borda da área útil e o mouse seguia
+/// sem ela ao arrastar para encaixar.
+fn ensure_resistance(xml: &str) -> String {
+    if xml.contains("<resistance>") {
+        return xml.to_string();
+    }
+    let Some(end) = xml.find("</snapping>").map(|i| i + "</snapping>".len()) else {
+        return xml.to_string();
+    };
+    let line_end = xml[end..].find('\n').map_or(xml.len(), |i| end + i + 1);
+    format!("{}{RESISTANCE}{}", &xml[..line_end], &xml[line_end..])
+}
+
 /// Põe os atalhos e a regra da captura de tela e as teclas de mídia no
 /// rc.xml, se ainda não houver
 /// (sem `<keyboard>`/`<windowRules>` onde pôr, deixa como está).
@@ -397,7 +468,7 @@ pub fn set_outputs(primary: Option<(String, i32, i32)>, backgrounds: Vec<(String
 
 /// Monta o `rc.xml` do usuário a partir do do sistema (`None` = algo faltou).
 fn build(system_xml: &str, w: &Wanted) -> Option<String> {
-    let mut xml = ensure_capture(system_xml);
+    let mut xml = ensure_snap_keys(&ensure_resistance(&ensure_capture(system_xml)));
     // Terminal com abas (Ptyxis pelo kalango-terminal) no Super+Enter, também
     // para quem tem o rc.xml de uma ISO anterior (ainda com o foot).
     xml = xml.replacen(
@@ -619,6 +690,37 @@ mod tests {
             rest = &after[end + 3..];
         }
         Ok(())
+    }
+
+    #[test]
+    fn atalhos_do_encaixe() {
+        let antigo = "<labwc_config>\n  <keyboard>\n    <default />\n  </keyboard>\n</labwc_config>\n";
+        let novo = ensure_snap_keys(antigo);
+        assert!(novo.contains("    <keybind key=\"W-Left\">\n      <action name=\"SnapToEdge\" direction=\"left\" />"));
+        assert!(novo.contains("XF86Launch8\"><action name=\"SnapToEdge\" direction=\"down\" /></keybind>\n  </keyboard>"));
+        assert_eq!(ensure_snap_keys(&novo), novo);
+        // O do sistema já tem, com o mesmo texto.
+        let system = include_str!("../../distro/config/includes.chroot/etc/xdg/labwc/rc.xml");
+        assert_eq!(ensure_snap_keys(system), system);
+        assert!(system.contains(SNAP_KEYS));
+    }
+
+    #[test]
+    fn margem_de_cima() {
+        assert_eq!(top_margin_of("<margin top=\"40\" bottom=\"70\" />"), 40);
+        assert_eq!(top_margin_of("<margin output=\"DP-1\" top=\"35\" />"), 35);
+        assert_eq!(top_margin_of("<labwc_config/>"), 35);
+    }
+
+    #[test]
+    fn resistencia_acrescentada_uma_vez() {
+        let antigo = "<labwc_config>\n  <snapping>\n    <range>8</range>\n  </snapping>\n  <mouse />\n</labwc_config>\n";
+        let novo = ensure_resistance(antigo);
+        assert!(novo.contains("  </snapping>\n  <resistance>\n    <screenEdgeStrength>0</screenEdgeStrength>"));
+        assert!(novo.contains("</resistance>\n  <mouse />"));
+        assert_eq!(ensure_resistance(&novo), novo);
+        let system = include_str!("../../distro/config/includes.chroot/etc/xdg/labwc/rc.xml");
+        assert_eq!(ensure_resistance(system), system);
     }
 
     #[test]

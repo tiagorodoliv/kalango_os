@@ -32,6 +32,7 @@ pub mod login_look;
 pub mod numlock;
 pub mod outputs;
 pub mod session;
+pub mod snap_assist;
 #[cfg(target_os = "linux")]
 pub mod switcher;
 #[cfg(target_os = "linux")]

@@ -31,6 +31,9 @@ fi
 # o shell grava ao trocar o teclado (src/settings/region.rs) esconderia o do sistema.
 # Liga o modo real do kalango-shell: abre os apps instalados (src/shell/session.rs).
 export KALANGO_SESSION=1
+# Encaixar uma janela arrastando chama o assistente de encaixe do shell
+# (patch do labwc em distro/labwc; o labwc do Debian ignora a variável).
+export LABWC_SNAP_HOOK="kalango-shell --encaixe"
 # Tema dos apps libadwaita (Loja, Agenda): escuro, ou claro se a Aparência
 # está no tema Claro. Eles só leem a preferência pelo portal de configurações,
 # que a sessão labwc não tem (os abertos pelo shell recebem o tema atual).

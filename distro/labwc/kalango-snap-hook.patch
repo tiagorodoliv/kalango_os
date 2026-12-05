@@ -1,0 +1,90 @@
+Description: Run $LABWC_SNAP_HOOK after an interactive move snaps a window
+ KalangOS shows the other open windows on the free side of the screen when a
+ window is snapped by dragging (Snap Assist). labwc tells no client when that
+ happens, so after snapping to an edge or region it runs the command in
+ $LABWC_SNAP_HOOK with the edge (left, right, up, down) or region name and
+ the output name appended. Without the variable nothing changes.
+Author: KalangOS <https://kalangos.org>
+Forwarded: not-needed
+Last-Update: 2026-12-05
+
+--- a/src/interactive.c
++++ b/src/interactive.c
+@@ -1,5 +1,8 @@
+ // SPDX-License-Identifier: GPL-2.0-only
+ #include <assert.h>
++#include <glib.h>
++#include <stdlib.h>
++#include "common/spawn.h"
+ #include "edges.h"
+ #include "input/keyboard.h"
+ #include "labwc.h"
+@@ -208,6 +211,52 @@
+ }
+ 
+ /* Returns true if view was snapped to any edge */
++/*
++ * KalangOS: run $LABWC_SNAP_HOOK after an interactive move snaps a window,
++ * with where it went (left, right, up, down or the region name) and the
++ * output name appended, e.g. "kalango-shell --encaixe left HDMI-A-1". The
++ * shell uses it to offer the other open windows for the free side, like the
++ * Snap Assist of other desktops.
++ */
++static void
++run_snap_hook(struct view *view, const char *where)
++{
++	const char *hook = getenv("LABWC_SNAP_HOOK");
++	if (!hook || !*hook || !where || !*where) {
++		return;
++	}
++	const char *name = "";
++	if (view->output && view->output->wlr_output
++			&& view->output->wlr_output->name) {
++		name = view->output->wlr_output->name;
++	}
++	gchar *quoted_where = g_shell_quote(where);
++	gchar *quoted_name = g_shell_quote(name);
++	gchar *command = g_strdup_printf("%s %s %s", hook, quoted_where,
++		quoted_name);
++	spawn_async_no_shell(command);
++	g_free(command);
++	g_free(quoted_name);
++	g_free(quoted_where);
++}
++
++static const char *
++snap_hook_edge_name(enum view_edge edge)
++{
++	switch (edge) {
++	case VIEW_EDGE_LEFT:
++		return "left";
++	case VIEW_EDGE_RIGHT:
++		return "right";
++	case VIEW_EDGE_UP:
++		return "up";
++	case VIEW_EDGE_DOWN:
++		return "down";
++	default:
++		return NULL;
++	}
++}
++
+ static bool
+ snap_to_edge(struct view *view)
+ {
+@@ -230,6 +279,7 @@
+ 		view_snap_to_edge(view, edge,
+ 			/*across_outputs*/ false,
+ 			/*store_natural_geometry*/ false);
++		run_snap_hook(view, snap_hook_edge_name(edge));
+ 	}
+ 
+ 	return true;
+@@ -246,6 +296,7 @@
+ 	if (region) {
+ 		view_snap_to_region(view, region,
+ 			/*store_natural_geometry*/ false);
++		run_snap_hook(view, region->name);
+ 		return true;
+ 	}
+ 	return false;

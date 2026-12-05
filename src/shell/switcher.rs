@@ -15,6 +15,10 @@
 //! (`ModifiersChanged` sem Alt) e a troca acontece na hora; o painel só se
 //! desenha depois de 120 ms, então nem chega a piscar. Esc cancela; setas
 //! andam; Enter e clique escolhem.
+//!
+//! O mesmo processo mostra o assistente de encaixe (`kalango-shell --encaixe
+//! <lado>`, [`crate::shell::snap_assist`]): as outras janelas na metade livre
+//! da tela, para escolher a que vai para lá.
 
 use std::cell::RefCell;
 use std::io::{Read, Write};
@@ -30,6 +34,7 @@ use slint::winit_030::{EventResult, WinitWindowAccessor};
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 use crate::shell::session::Mode;
+use crate::shell::snap_assist::{self, Side};
 use crate::shell::toplevels::{Tracker, Window};
 use crate::{AppWindow, Shell, Switcher, SwitcherItem};
 
@@ -40,12 +45,20 @@ pub enum Request {
     Start,
     Next,
     Previous,
+    /// Assistente de encaixe: mostrar as outras janelas neste lado livre.
+    Assist(Side),
+    /// `--encaixe` com um lado sem assistente (quarto, maximizar): nada a fazer.
+    Nothing,
 }
 
 impl Request {
-    /// Do argumento `--alternar[=anterior|=iniciar]`.
+    /// Do argumento `--alternar[=anterior|=iniciar]` ou `--encaixe <lado>`.
     pub fn from_args<I: IntoIterator<Item = String>>(args: I) -> Request {
-        for a in args {
+        let args: Vec<String> = args.into_iter().collect();
+        if args.iter().any(|a| a == "--encaixe") {
+            return snap_assist::side_from_args(&args).map_or(Request::Nothing, Request::Assist);
+        }
+        for a in &args {
             match a.as_str() {
                 "--alternar=anterior" => return Request::Previous,
                 "--alternar=iniciar" => return Request::Start,
@@ -55,11 +68,13 @@ impl Request {
         Request::Next
     }
 
-    fn word(self) -> &'static str {
+    fn word(self) -> String {
         match self {
-            Request::Start => "iniciar",
-            Request::Next => "proximo",
-            Request::Previous => "anterior",
+            Request::Start => "iniciar".into(),
+            Request::Next => "proximo".into(),
+            Request::Previous => "anterior".into(),
+            Request::Assist(side) => format!("encaixe {}", side.word()),
+            Request::Nothing => "nada".into(),
         }
     }
 
@@ -68,7 +83,7 @@ impl Request {
             "iniciar" => Some(Request::Start),
             "proximo" => Some(Request::Next),
             "anterior" => Some(Request::Previous),
-            _ => None,
+            w => w.strip_prefix("encaixe ").and_then(Side::parse).map(Request::Assist),
         }
     }
 }
@@ -126,6 +141,8 @@ struct State {
     focused: bool,
     /// Pedido de mostrar o painel (depois de 120 ms).
     reveal: Option<slint::Timer>,
+    /// Mostrando o assistente de encaixe (e não o Alt+Tab), com o lado livre.
+    assist: Option<Side>,
 }
 
 /// Diagnóstico (`KALANGO_DEBUG_ALTERNAR=1`): eventos e pedidos na saída de erro.
@@ -150,6 +167,7 @@ fn hide() {
         s.visible = false;
         s.focused = false;
         s.reveal = None;
+        s.assist = None;
         s.window.take()
     })
     .flatten();
@@ -186,21 +204,25 @@ fn new_window() -> Option<AppWindow> {
     Some(ui)
 }
 
-/// Põe a janela escolhida em foco e esconde.
+/// Põe a janela escolhida em foco e esconde. No assistente de encaixe, também
+/// a encaixa no lado livre.
 fn commit() {
     let target = with_state(|s| {
         if !s.visible {
             return None;
         }
         let ui = s.window.as_ref()?.clone_strong();
-        let i = ui.global::<Switcher>().get_selected().max(0) as usize;
-        Some((s.tracker.clone()?, s.windows.get(i)?.id))
+        let i = ui.global::<Switcher>().get_selected();
+        let i = usize::try_from(i).ok()?;
+        Some((s.tracker.clone()?, s.windows.get(i)?.id, s.assist))
     })
     .flatten();
     hide();
     debug(|| format!("escolhida {target:?}", target = target.as_ref().map(|t| t.1)));
-    if let Some((tracker, id)) = target {
-        tracker.activate(id);
+    match target {
+        Some((tracker, id, Some(side))) => snap_assist::snap_window(tracker, id, side),
+        Some((tracker, id, None)) => tracker.activate(id),
+        None => {}
     }
 }
 
@@ -218,41 +240,91 @@ fn move_selection(forward: bool) {
     sw.set_selected(step(sw.get_selected().max(0) as usize, n, forward) as i32);
 }
 
-/// Trata um pedido do atalho.
-fn handle(request: Request) {
-    debug(|| format!("pedido {request:?}"));
-    if request == Request::Start {
-        return;
-    }
-    let visible = with_state(|s| s.visible).unwrap_or(false);
-    if visible {
-        move_selection(request == Request::Next);
-        return;
-    }
-    let windows: Vec<Window> = with_state(|s| s.tracker.as_ref().map(|t| t.windows()))
-        .flatten()
-        .map(crate::shell::taskbar::with_ids)
-        .unwrap_or_default()
-        .into_iter()
-        .map(|(w, _)| w)
-        .collect();
-    debug(|| format!("{} janelas: {:?}", windows.len(), windows.iter().map(|w| (&w.app_id, w.active)).collect::<Vec<_>>()));
-    if windows.is_empty() {
-        return;
-    }
-    let Some(ui) = new_window() else { return };
-    let items: Vec<SwitcherItem> = windows
+/// Itens da tela para as janelas (ícone e nome do app, título).
+fn items_for(ui: &AppWindow, windows: &[Window]) -> Vec<SwitcherItem> {
+    windows
         .iter()
         .map(|w| {
             let id = crate::shell::taskbar::dock_id(&w.app_id).unwrap_or_default();
-            let app = crate::launcher::apps::entry_for(&ui, &id).unwrap_or_default();
+            let app = crate::launcher::apps::entry_for(ui, &id).unwrap_or_default();
             SwitcherItem {
                 title: if w.title.is_empty() { app.name.clone() } else { w.title.clone().into() },
                 app,
                 minimized: w.minimized,
             }
         })
-        .collect();
+        .collect()
+}
+
+/// Janelas abertas agora, com os ids da dock resolvidos (ordem de uso).
+fn open_windows() -> Vec<Window> {
+    with_state(|s| s.tracker.as_ref().map(|t| t.windows()))
+        .flatten()
+        .map(crate::shell::taskbar::with_ids)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(w, _)| w)
+        .collect()
+}
+
+/// Mostra o assistente de encaixe: as outras janelas no lado livre.
+fn show_assist(side: Side) {
+    if with_state(|s| s.visible).unwrap_or(false) {
+        // Alt+Tab ou outro assistente aberto: este pedido fica sem efeito.
+        return;
+    }
+    let windows = snap_assist::candidates(&open_windows());
+    debug(|| format!("assistente {side:?}: {} janelas", windows.len()));
+    if windows.is_empty() {
+        return;
+    }
+    let Some(ui) = new_window() else { return };
+    let sw = ui.global::<Switcher>();
+    sw.set_items(ModelRc::from(Rc::new(VecModel::from(items_for(&ui, &windows)))));
+    sw.set_selected(0);
+    sw.set_assist_side(side.ui());
+    // Área útil: a barra em cima e as margens da dock (as mesmas do labwc).
+    let (top, m) = crate::shell::labwc::current_margins();
+    sw.set_area_top(top as f32);
+    sw.set_area_bottom(m.bottom as f32);
+    sw.set_area_left(m.left as f32);
+    sw.set_area_right(m.right as f32);
+    ui.global::<Shell>().set_switcher_reveal(true);
+    with_state(|s| {
+        s.window = Some(ui.clone_strong());
+        s.windows = windows;
+        s.visible = true;
+        s.focused = false;
+        s.reveal = None;
+        s.assist = Some(side);
+    });
+    let shown = ui.show();
+    debug(|| format!("show: {shown:?}"));
+}
+
+/// Trata um pedido do atalho.
+fn handle(request: Request) {
+    debug(|| format!("pedido {request:?}"));
+    match request {
+        Request::Start | Request::Nothing => return,
+        Request::Assist(side) => return show_assist(side),
+        Request::Next | Request::Previous => {}
+    }
+    let (visible, assist) = with_state(|s| (s.visible, s.assist.is_some())).unwrap_or((false, false));
+    if visible && assist {
+        // Alt+Tab com o assistente aberto: fecha o assistente e segue.
+        hide();
+    } else if visible {
+        move_selection(request == Request::Next);
+        return;
+    }
+    let windows = open_windows();
+    debug(|| format!("{} janelas: {:?}", windows.len(), windows.iter().map(|w| (&w.app_id, w.active)).collect::<Vec<_>>()));
+    if windows.is_empty() {
+        return;
+    }
+    let Some(ui) = new_window() else { return };
+    let items = items_for(&ui, &windows);
     let sw = ui.global::<Switcher>();
     sw.set_selected(first_choice(&windows, request) as i32);
     sw.set_items(ModelRc::from(Rc::new(VecModel::from(items))));
@@ -272,6 +344,7 @@ fn handle(request: Request) {
         s.visible = true;
         s.focused = false;
         s.reveal = Some(reveal);
+        s.assist = None;
     });
     let shown = ui.show();
     debug(|| format!("show: {shown:?}"));
@@ -287,7 +360,13 @@ fn on_window_event(event: &WindowEvent) {
     let later = |f: fn()| {
         let _ = slint::invoke_from_event_loop(f);
     };
+    // No assistente de encaixe, soltar Alt/Super não escolhe (Super+← ainda
+    // pode estar apertado quando ele aparece): só clique e Enter.
+    let assist = with_state(|s| s.assist.is_some()).unwrap_or(false);
     match event {
+        WindowEvent::ModifiersChanged(_) if assist => {}
+        WindowEvent::KeyboardInput { event, .. }
+            if assist && matches!(event.logical_key, Key::Named(NamedKey::Alt | NamedKey::Super | NamedKey::Meta)) => {}
         WindowEvent::ModifiersChanged(m) if !m.state().alt_key() && !m.state().super_key() => later(commit),
         WindowEvent::Focused(true) => {
             with_state(|s| s.focused = true);
@@ -312,6 +391,9 @@ fn on_window_event(event: &WindowEvent) {
 /// Roda o modo `--alternar`: manda o pedido para o processo aberto ou vira ele.
 pub fn run() -> Result<(), slint::PlatformError> {
     let request = Request::from_args(std::env::args());
+    if request == Request::Nothing {
+        return Ok(());
+    }
     if send(request) {
         return Ok(());
     }
@@ -327,7 +409,15 @@ pub fn run() -> Result<(), slint::PlatformError> {
     crate::select_renderer(Mode::Switcher);
     let tracker = Tracker::start(|_| {});
     STATE.with_borrow_mut(|s| {
-        *s = Some(State { window: None, tracker, windows: Vec::new(), visible: false, focused: false, reveal: None })
+        *s = Some(State {
+            window: None,
+            tracker,
+            windows: Vec::new(),
+            visible: false,
+            focused: false,
+            reveal: None,
+            assist: None,
+        })
     });
 
     std::thread::spawn(move || {
@@ -361,6 +451,10 @@ mod tests {
         assert_eq!(Request::from_args(args(&["x", "--alternar=iniciar"])), Request::Start);
         assert_eq!(Request::parse("proximo\n"), Some(Request::Next));
         assert_eq!(Request::parse("?"), None);
+        assert_eq!(Request::from_args(args(&["x", "--encaixe", "left", "DP-1"])), Request::Assist(Side::Right));
+        assert_eq!(Request::from_args(args(&["x", "--encaixe", "sup-esquerda", "DP-1"])), Request::Nothing);
+        let r = Request::Assist(Side::Top);
+        assert_eq!(Request::parse(&r.word()), Some(r));
     }
 
     #[test]

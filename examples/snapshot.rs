@@ -409,6 +409,13 @@ fn main() {
         sw.set_selected(1);
         ui.set_mode(kalango_os::ShellMode::Switcher);
         save(&window, &out.join("alt_tab.png"));
+        // Assistente de encaixe: uma janela encaixada à esquerda, as outras à direita.
+        sw.set_assist_side(2);
+        sw.set_area_top(35.0);
+        sw.set_area_bottom(70.0);
+        sw.set_selected(0);
+        save(&window, &out.join("encaixe_assistente.png"));
+        sw.set_assist_side(0);
 
         let menu = ui.global::<kalango_os::DockMenu>();
         menu.set_app(vscode.clone());

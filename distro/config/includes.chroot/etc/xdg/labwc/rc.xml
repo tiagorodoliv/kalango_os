@@ -57,6 +57,18 @@
     <overlay><enabled>yes</enabled></overlay>
     <topMaximize>yes</topMaximize>
   </snapping>
+  <!--
+    Sem "ímã" nas bordas: com a resistência padrão (20 px) a janela parava na
+    borda da área útil (barra e dock) e o mouse seguia sem ela, como se a
+    janela soltasse do cursor no caminho do encaixe. Como no Windows, a janela
+    acompanha o mouse até a borda. Para soltar uma janela encaixada basta
+    puxar 10 px.
+  -->
+  <resistance>
+    <screenEdgeStrength>0</screenEdgeStrength>
+    <windowEdgeStrength>0</windowEdgeStrength>
+    <unSnapThreshold>10</unSnapThreshold>
+  </resistance>
   <regions>
     <region name="esquerda" x="0%" y="0%" width="50%" height="100%" />
     <region name="direita" x="50%" y="0%" width="50%" height="100%" />
@@ -118,6 +130,22 @@
     <keybind key="W-z">
       <action name="ShowMenu" menu="kalango-layouts" atCursor="no" />
     </keybind>
+    <!-- Encaixe como no Windows 11: Super+setas encaixam a janela numa
+         metade e o assistente (src/shell/snap_assist.rs) mostra as outras
+         janelas no lado livre. As teclas XF86Launch5 a 8 só o assistente
+         manda (pelo wtype), para encaixar a janela escolhida. -->
+    <keybind key="W-Left">
+      <action name="SnapToEdge" direction="left" />
+      <action name="Execute" command="kalango-shell --encaixe left" />
+    </keybind>
+    <keybind key="W-Right">
+      <action name="SnapToEdge" direction="right" />
+      <action name="Execute" command="kalango-shell --encaixe right" />
+    </keybind>
+    <keybind key="XF86Launch5"><action name="SnapToEdge" direction="left" /></keybind>
+    <keybind key="XF86Launch6"><action name="SnapToEdge" direction="right" /></keybind>
+    <keybind key="XF86Launch7"><action name="SnapToEdge" direction="up" /></keybind>
+    <keybind key="XF86Launch8"><action name="SnapToEdge" direction="down" /></keybind>
     <!-- Áreas de trabalho: Super+número troca, Super+Shift+número leva a
          janela; Ctrl+Alt+setas como no Ubuntu (com Shift, leva a janela junto). -->
     <keybind key="W-1"><action name="GoToDesktop" to="1" /></keybind>
