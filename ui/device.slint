@@ -606,6 +606,12 @@ export global Accounts {
     callback remove-pin();
     /// Escolhe uma imagem (zenity) para a foto da própria conta.
     callback choose-photo();
+    /// Galeria de fotos padrão aberta (como no macOS): avatares e "Escolher arquivo".
+    in-out property <bool> photo-gallery: false;
+    /// Avatares padrão (`/usr/share/kalango/avatares`), já redondos.
+    in property <[image]> avatars;
+    /// Usa o avatar `i` como foto da própria conta.
+    callback choose-avatar(int);
     /// Tira a foto da própria conta (volta a inicial).
     callback remove-photo();
     /// Login sugerido a partir do nome ("Maria Silva" → "maria").

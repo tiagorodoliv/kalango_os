@@ -1845,3 +1845,9 @@ msgstr "Acertar"
 
 msgid "Search city or region (e.g. Sao Paulo)"
 msgstr "Buscar cidade ou região (ex.: Sao Paulo)"
+
+msgid "Pick a picture, or use a photo of your own."
+msgstr "Escolha uma imagem ou use uma foto sua."
+
+msgid "Choose file..."
+msgstr "Escolher arquivo..."

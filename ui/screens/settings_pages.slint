@@ -1589,7 +1589,56 @@ export component UsersPage inherits Rectangle {
                     PillButton {
                         text: Accounts.me.photo.width > 0 ? @tr("Change photo") : @tr("Choose photo");
                         enabled: !Accounts.busy;
-                        clicked => { Accounts.choose-photo(); }
+                        clicked => { Accounts.photo-gallery = !Accounts.photo-gallery; }
+                    }
+                }
+            }
+            // Galeria de fotos (como no macOS): avatares prontos ou um arquivo.
+            if Accounts.photo-gallery: Panel {
+                height: gallery.preferred-height;
+                gallery := VerticalLayout {
+                    padding: 16px;
+                    spacing: 14px;
+                    Text {
+                        text: @tr("Pick a picture, or use a photo of your own.");
+                        color: Theme.text-muted;
+                        font-size: 13px;
+                    }
+                    Rectangle {
+                        property <int> columns: max(1, floor((self.width + 12px) / 76px));
+                        height: max(0px, Math.ceil(Accounts.avatars.length / self.columns) * 76px - 12px);
+                        for img[i] in Accounts.avatars: TouchArea {
+                            x: mod(i, parent.columns) * 76px;
+                            y: floor(i / parent.columns) * 76px;
+                            width: 64px;
+                            height: 64px;
+                            mouse-cursor: pointer;
+                            enabled: !Accounts.busy;
+                            clicked => { Accounts.choose-avatar(i); }
+                            Image {
+                                source: img;
+                                width: parent.width;
+                                height: parent.height;
+                            }
+                            Rectangle {
+                                border-radius: self.width / 2;
+                                border-width: parent.has-hover ? 3px : 0px;
+                                border-color: Theme.accent;
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: 8px;
+                        PillButton {
+                            text: @tr("Choose file...");
+                            enabled: !Accounts.busy;
+                            clicked => { Accounts.choose-photo(); }
+                        }
+                        PillButton {
+                            text: @tr("Cancel");
+                            clicked => { Accounts.photo-gallery = false; }
+                        }
                     }
                 }
             }

@@ -78,6 +78,26 @@ fn open(path: &Path) -> Option<DynamicImage> {
     image::ImageReader::open(path).ok()?.with_guessed_format().ok()?.decode().ok()
 }
 
+/// Pasta dos avatares padrão (pacote kalango-shell, `assets/avatares/gerar.py`).
+pub const AVATARS_DIR: &str = "/usr/share/kalango/avatares";
+
+/// Avatares padrão, o do Kalango primeiro e os outros por nome.
+pub fn avatars() -> Vec<PathBuf> {
+    let mut list: Vec<PathBuf> = std::fs::read_dir(AVATARS_DIR)
+        .map(|d| d.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "png")).collect())
+        .unwrap_or_default();
+    list.sort_by_key(|p| (p.file_stem().is_none_or(|s| s != "kalango"), p.clone()));
+    list
+}
+
+/// Imagem redonda de um arquivo, para a tela (sem cache: a galeria lê uma vez).
+pub fn round_image(path: &Path) -> Option<Image> {
+    let mut rgba = square(&open(path)?, SHOWN_SIZE);
+    round(&mut rgba);
+    let buffer = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(rgba.as_raw(), rgba.width(), rgba.height());
+    Some(Image::from_rgba8(buffer))
+}
+
 /// Foto redonda da conta `login` para a tela (`None` = sem foto: a tela
 /// mostra a inicial).
 pub fn photo(login: &str) -> Option<Image> {
@@ -86,10 +106,7 @@ pub fn photo(login: &str) -> Option<Image> {
     if let Some(img) = CACHE.with(|c| c.borrow().get(&path).filter(|(t, _)| *t == modified).map(|(_, i)| i.clone())) {
         return Some(img);
     }
-    let mut rgba = square(&open(&path)?, SHOWN_SIZE);
-    round(&mut rgba);
-    let buffer = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(rgba.as_raw(), rgba.width(), rgba.height());
-    let img = Image::from_rgba8(buffer);
+    let img = round_image(&path)?;
     CACHE.with(|c| c.borrow_mut().insert(path, (modified, img.clone())));
     Some(img)
 }

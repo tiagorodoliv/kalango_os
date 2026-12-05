@@ -526,6 +526,7 @@ pub fn install(ui: &AppWindow, mode: Mode) {
         if a.get_busy() {
             return;
         }
+        a.set_photo_gallery(false);
         run(&ui, tr("Photo saved.", "Foto salva."), || {
             // Cancelar no zenity não é erro (a mensagem fica vazia).
             match pick_image() {
@@ -534,6 +535,18 @@ pub fn install(ui: &AppWindow, mode: Mode) {
             }
         });
     });
+    // Avatares padrão (galeria da foto, como no macOS).
+    let avatars = crate::common::face::avatars();
+    let shown: Vec<slint::Image> = avatars.iter().map(|p| crate::common::face::round_image(p).unwrap_or_default()).collect();
+    a.set_avatars(slint::ModelRc::new(slint::VecModel::from(shown)));
+    let weak = ui.as_weak();
+    a.on_choose_avatar(move |i| {
+        let Some(ui) = weak.upgrade() else { return };
+        let Some(file) = usize::try_from(i).ok().and_then(|i| avatars.get(i)).cloned() else { return };
+        ui.global::<Accounts>().set_photo_gallery(false);
+        run(&ui, tr("Photo saved.", "Foto salva."), move || crate::common::face::set_own(&file));
+    });
+
     let weak = ui.as_weak();
     a.on_remove_photo(move || {
         let Some(ui) = weak.upgrade() else { return };

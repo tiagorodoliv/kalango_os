@@ -86,7 +86,9 @@ install -D -m 0644 "$INC/usr/lib/systemd/user/xdg-document-portal.service.d/50-k
 	"$P/usr/lib/systemd/user/xdg-document-portal.service.d/50-kalango.conf"
 # Terminal: temas do foot e o .zshrc do Kali (o /etc/skel é do postinst, para
 # não virar conffile nem brigar com a cópia que a ISO já deixa lá).
-mkdir -p "$P/usr/share/kalango/terminal"
+mkdir -p "$P/usr/share/kalango/terminal" "$P/usr/share/kalango/avatares"
+# Avatares padrão da foto da conta (assets/avatares/gerar.py).
+cp -p "$INC/usr/share/kalango/avatares/"*.png "$P/usr/share/kalango/avatares/"
 cp -p "$INC/usr/share/kalango/terminal/"*.ini "$P/usr/share/kalango/terminal/"
 install -D -m 0644 "$INC/etc/skel/.zshrc" "$P/usr/share/kalango/zshrc"
 install -D -m 0644 "$INC/usr/share/kalango/terminal-cores.sh" "$P/usr/share/kalango/terminal-cores.sh"

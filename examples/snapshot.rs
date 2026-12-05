@@ -361,6 +361,15 @@ fn main() {
         save(&window, &out.join("config_usuarios_pin_bloqueado.png"));
         a.set_pin_state("".into());
         a.set_form("".into());
+        // Galeria de fotos padrão (avatares do repositório).
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("distro/config/includes.chroot/usr/share/kalango/avatares");
+        let mut files: Vec<_> = std::fs::read_dir(&dir).map(|d| d.flatten().map(|e| e.path()).collect()).unwrap_or_default();
+        files.sort();
+        let imgs: Vec<slint::Image> = files.iter().filter_map(|f| kalango_os::common::face::round_image(f)).collect();
+        a.set_avatars(slint::ModelRc::from(Rc::new(slint::VecModel::from(imgs))));
+        a.set_photo_gallery(true);
+        save(&window, &out.join("config_usuarios_galeria.png"));
+        a.set_photo_gallery(false);
         ui.set_settings_page(2);
         window.set_size(PhysicalSize::new((WIDTH as f32 * SCALE) as u32, (HEIGHT as f32 * SCALE) as u32));
     }
