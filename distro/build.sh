@@ -182,6 +182,16 @@ else
 		"$BUILDER/work/iso/config/packages.chroot"
 fi
 cp "$BUILDER/work/iso/config/packages.chroot"/kalango-shell_*.deb "$OUT/"
+# labwc com os patches do KalangOS (assistente de encaixe), gerado por
+# distro/labwc/gerar-deb.sh e publicado no apt. Sem ele a ISO leva o do Debian.
+rm -f "$BUILDER/work/iso/config/packages.chroot"/labwc_*.deb
+LABWC_DEB=$(ls "$OUT"/labwc_*+kalango*_amd64.deb 2>/dev/null | tail -n 1 || true)
+if [ -n "$LABWC_DEB" ]; then
+	echo ">> Usando $LABWC_DEB"
+	cp "$LABWC_DEB" "$BUILDER/work/iso/config/packages.chroot/"
+else
+	echo ">> Aviso: sem distro/out/labwc_*+kalango*.deb (distro/labwc/gerar-deb.sh); a ISO vai com o labwc do Debian" >&2
+fi
 chown "$OWNER" "$OUT"/kalango-shell_*.deb "$OUT"/kalango-papeis-de-parede_*.deb
 # A mesma versão já publicada no apt com outro conteúdo (cada compilação gera um
 # binário diferente) quebra o lb build lá no fim: o apt da ISO vê as duas e
