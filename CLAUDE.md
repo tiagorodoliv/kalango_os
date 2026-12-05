@@ -333,6 +333,11 @@ Comentários, docs e commits seguem as preferências globais do Tiago (pt-BR, Co
   (`cargo test`, snapshot). Instalar em `/usr/local/bin` precisa de root: fica com o Tiago. VPN `kalango-vpn`
   (10.8.0.7, `~/kalango-vpn.conf`); servidor `ssh root@10.8.0.1`. O `CLAUDE.local.md` se perdeu na formatação.
   Teste `launcher::apps::programas_dos_fixados` falha onde não há `htop`.
+  **Ver um app GTK do sistema sem tela** (tema do Thunar, 2026-12-04): labwc do host com `WLR_BACKENDS=headless`,
+  `WLR_RENDERER=pixman`, `WLR_XWAYLAND=<script que roda o Xwayland do host>`, `dbus-run-session` com uma config
+  própria cujo `servicedir` ativa o `xfconfd` (por um script), `XDG_CONFIG_DIRS` = `etc/xdg` do repositório,
+  `XDG_DATA_HOME` com uma cópia do tema e `GTK_THEME=`; foto com o `grim`. Todo binário do host roda pelo loader
+  do host (`/run/host/usr/lib64/ld-linux-x86-64.so.2 --library-path /run/host/usr/lib/x86_64-linux-gnu`).
 - **Senhas e PIN (2026-11-16):** `/usr/local/lib/kalango/pam-kalango.sh ligar` (hook `0170` + postinst do pacote; prerm
   desfaz): desvia `/usr/share/pam-configs/unix` para `/usr/share/kalango/pam-unix.debian` (**fora** da pasta: o
   pam-auth-update lê todo arquivo de lá) e gera o nosso sem `obscure`, com `minlen=1` (o padrão do pam_unix é 6) e

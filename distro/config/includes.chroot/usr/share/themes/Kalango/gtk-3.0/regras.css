@@ -112,6 +112,14 @@ button:disabled {
   background-color: @kalango_panel;
   color: @kalango_muted;
 }
+/* O Adwaita pinta cada estado do botão com background-image (que fica por
+   cima da cor): sem isto, botão desligado/sem foco saía no cinza dele. */
+button:hover, button:active, button:checked, button:disabled, button:backdrop,
+button:backdrop:hover, button:backdrop:active, button:backdrop:checked,
+button:backdrop:disabled, button:disabled:active, button:disabled:checked,
+button:backdrop:disabled:active, button:backdrop:disabled:checked {
+  background-image: none;
+}
 button.flat, toolbar button, headerbar button.flat, .path-bar button,
 .thunar .location-button {
   background-color: transparent;
@@ -140,6 +148,27 @@ button.destructive-action {
   background-color: alpha(@kalango_ui_accent, 0.14);
   border-color: alpha(@kalango_ui_accent, 0.45);
   color: @kalango_ui_accent;
+}
+
+/* Thunar 4.20: o caminho fica numa caixa .linked e o Adwaita junta os botões
+   (cantos retos, sem a borda da direita): o contorno da pasta atual saía
+   quebrado e as setas de rolagem desligadas viravam quadrados cinza. Cada
+   botão volta a ser solto, e as setas ficam sem fundo. */
+.path-bar.linked > button,
+.path-bar.linked > button:first-child,
+.path-bar.linked > button:last-child,
+.path-bar.linked > button:only-child {
+  border-style: solid;
+  border-radius: 8px;
+  -gtk-outline-radius: 8px;
+}
+.path-bar.linked > button:disabled,
+.path-bar.linked > button.slider-button {
+  background-color: transparent;
+  border-color: transparent;
+}
+.path-bar.linked > button:disabled {
+  color: alpha(@kalango_muted, 0.35);
 }
 
 /* --- Campos de texto ---------------------------------------------------- */
