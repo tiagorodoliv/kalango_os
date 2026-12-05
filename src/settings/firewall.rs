@@ -114,7 +114,12 @@ impl Config {
     /// Alguma regra (ativa ou desativada) cobre a porta TCP: a pessoa já
     /// decidiu sobre ela e o aviso não pergunta de novo.
     pub fn covers_tcp(&self, port: u16) -> bool {
-        self.rules.iter().any(|r| r.proto == "tcp" && (r.first..=r.last).contains(&port))
+        self.covers(port, "tcp")
+    }
+
+    /// Como [`Config::covers_tcp`], para `proto` = "tcp" ou "udp".
+    pub fn covers(&self, port: u16, proto: &str) -> bool {
+        self.rules.iter().any(|r| r.proto == proto && (r.first..=r.last).contains(&port))
     }
 }
 
@@ -200,13 +205,31 @@ fn in_background(weak: &Weak<AppWindow>, work: impl FnOnce() -> bool + Send + 's
 }
 
 /// Liga a página Firewall ao global `Device` (Configurações da sessão real).
-pub fn install(ui: &AppWindow, mode: Mode) {
+/// O timer devolvido relê o [`CONF`] quando ele muda: regras liberadas pelo
+/// aviso de porta nova ou pelo `kalango-firewall` no terminal aparecem sem
+/// reabrir as Configurações.
+pub fn install(ui: &AppWindow, mode: Mode) -> Option<slint::Timer> {
     if !(crate::shell::session::is_native() && mode == Mode::Settings) {
-        return;
+        return None;
     }
     let d = ui.global::<Device>();
     d.set_firewall_available(available());
     show(&d);
+    let mtime = || fs::metadata(CONF).and_then(|m| m.modified()).ok();
+    let mut last = mtime();
+    let weak = ui.as_weak();
+    let timer = slint::Timer::default();
+    timer.start(slint::TimerMode::Repeated, std::time::Duration::from_secs(2), move || {
+        let now = mtime();
+        if now != last {
+            last = now;
+            if let Some(ui) = weak.upgrade() {
+                let d = ui.global::<Device>();
+                d.set_firewall_available(available());
+                show(&d);
+            }
+        }
+    });
 
     let weak = ui.as_weak();
     d.on_set_firewall(move |on| {
@@ -254,6 +277,7 @@ pub fn install(ui: &AppWindow, mode: Mode) {
             helper(&args)
         });
     });
+    Some(timer)
 }
 
 #[cfg(test)]

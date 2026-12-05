@@ -241,7 +241,8 @@ Comentários, docs e commits seguem as preferências globais do Tiago (pt-BR, Co
   PORTA/PROTO NOME|remover PORTA/PROTO` (pkexec `org.kalango.firewall`), estado em `/etc/kalango/firewall.conf` (todos
   leem). `kalango-firewall.service` roda `iniciar` uma vez por máquina (marca `/var/lib/kalango/firewall-iniciado`):
   antes de ligar, libera o que já escuta fora do loopback (`ss -ltnp`; SSH do HP continua). Compartilhar libera/fecha
-  as portas do Samba e wsdd2. A área de trabalho (`src/shell/firewall.rs`) vê porta TCP nova em escuta (< 32768, duas
+  as portas do Samba e wsdd2. A área de trabalho (`src/shell/firewall.rs`) vê porta nova em escuta, TCP e (desde 2026-12-04, jogos e
+  Remote Play do Steam) UDP sem destino, fora das do sistema (DHCP, mDNS, SSDP...) (< 32768, duas
   voltas de 5 s) bloqueada → zenity "Permitir / Manter bloqueado" (`~/.config/kalango/firewall-bloqueados`).
   **Página própria Configurações → Firewall (2026-11-18, página 13, depois de Compartilhamento;
   `FirewallPage`, `src/settings/firewall.rs`):** liga/desliga, regras com chave ativar/desativar (desativada sai do
@@ -249,7 +250,9 @@ Comentários, docs e commits seguem as preferências globais do Tiago (pt-BR, Co
   rede local ou qualquer um, atalhos SSH/Web/Minecraft/KDE Connect). Arquivo: `permitir=PORTAS/PROTO ORIGEM ESTADO
   NOME` (`qualquer|local`, `on|off`; linhas antigas valem como `qualquer on`); "ambos" vira duas regras; rede local =
   faixas privadas IPv4/IPv6 (uma regra do ufw por faixa). O Samba do Compartilhamento abre só para a rede local.
-  Regra desativada também conta como decisão (o aviso não pergunta de novo: `Config::covers_tcp`).
+  Regra desativada também conta como decisão (o aviso não pergunta de novo: `Config::covers`).
+  A página relê o `firewall.conf` quando ele muda (regra liberada pelo aviso ou pelo terminal). O ufw só é lido como root:
+  regra feita direto com `ufw allow` não aparece na página; use `sudo kalango-firewall permitir PORTA/PROTO NOME`.
 - **Ícone "Instalar KalangOS" na área de trabalho da ISO live (2026-11-18):** `Shell.live`
   (`/run/live/medium`), `ui/components/install_icon.slint`, canto de cima; além do item nos recentes do menu.
 - **Menu de apps como o Launchpad (2026-11-18):** uma lista só com rolagem (FIXADOS, RECENTES, TODOS OS APPS =

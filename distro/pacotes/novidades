@@ -1,6 +1,7 @@
 # Novidades da próxima versão do kalango-shell. O gerar-deb.sh as põe na
 # descrição do pacote e a página Configurações → Atualizações as mostra antes
-# de instalar. Uma linha curta por novidade, embaixo de [pt] e de [en]
+# de instalar. Uma linha curta por novidade, embaixo de [pt] e de Firewall: pergunta também pelas portas UDP (jogos, Remote Play do Steam) e a página mostra na hora as regras novas
+[en]
 # (cada marcador sozinho na linha).
 [pt]
 Tela de login com a cor, o tema e o papel de parede da sua conta
@@ -20,3 +21,4 @@ Browser web apps pinned to the dock with the right icon
 Date and time in Language & Region: automatic or chosen time and time zone, and manual time
 Correct clock when dual booting with Windows (time from the internet)
 Updates: now reach systems left with gdm3, and the page says what could not be installed
+Firewall: also asks about UDP ports (games, Steam Remote Play) and the page shows new rules right away
