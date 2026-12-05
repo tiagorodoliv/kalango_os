@@ -37,11 +37,13 @@ export component Backdrop inherits Rectangle {
     background: Theme.background;
     clip: true;
 
-    /// Papel de parede por cima de tudo (área de trabalho e launcher; o login
-    /// fica sempre com os circuitos). Com ele, grade e circuitos nem são
-    /// criados: ficariam escondidos, mas custariam para desenhar (e o
-    /// renderer de software pinta os traços de Path por cima da imagem).
-    property <bool> has-wallpaper: root.variant == BackdropVariant.desktop && Theme.wallpaper > 0 && Shell.wallpaper.width > 0;
+    /// Papel de parede por cima de tudo (área de trabalho, launcher e, desde
+    /// 2026-12-04, a tela de login com o da conta escolhida, como a tela de
+    /// bloqueio). Com ele, grade e circuitos nem são criados: ficariam
+    /// escondidos, mas custariam para desenhar (e o renderer de software pinta
+    /// os traços de Path por cima da imagem).
+    property <bool> has-wallpaper: (root.variant == BackdropVariant.desktop || root.variant == BackdropVariant.login)
+        && Theme.wallpaper > 0 && Shell.wallpaper.width > 0;
 
     // Grade de 48px
     if !root.has-wallpaper: Rectangle {
@@ -72,7 +74,7 @@ export component Backdrop inherits Rectangle {
         background: @radial-gradient(circle, Theme.accent.with-alpha(Theme.is-light ? 0.10 : 0.07) 0%, transparent 65%);
     }
 
-    if root.variant == BackdropVariant.login: CircuitLines {
+    if root.variant == BackdropVariant.login && !root.has-wallpaper: CircuitLines {
         width: root.width;
         height: root.height;
         commands: "M0 527 L195 527 L277 444 L490 444 M510 444 A10 10 0 1 0 490 444 A10 10 0 1 0 510 444 "
@@ -123,5 +125,11 @@ export component Backdrop inherits Rectangle {
         height: root.height;
         source: Shell.wallpaper;
         image-fit: cover;
+    }
+    // Login sobre o papel de parede: escurece um pouco (relógio e cartão legíveis).
+    if root.has-wallpaper && root.variant == BackdropVariant.login: Rectangle {
+        width: root.width;
+        height: root.height;
+        background: #000000.with-alpha(0.4);
     }
 }

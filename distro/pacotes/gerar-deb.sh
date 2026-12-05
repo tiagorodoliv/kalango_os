@@ -155,6 +155,10 @@ if [ "$1" = configure ]; then
 	# Senhas de qualquer tamanho e PIN de login/desbloqueio (PAM).
 	sh /usr/local/lib/kalango/pam-kalango.sh ligar
 
+	# Aparência de cada conta para a tela de login (cada conta grava os
+	# próprios arquivos; ninguém lista a pasta, como a dos PINs).
+	install -d -m 1733 /var/lib/kalango/aparencia-login
+
 	ZSHRC=/usr/share/kalango/zshrc
 	# /etc/skel/.zshrc: só se não existe ou ainda é um dos nossos (primeira
 	# linha "# ~/.zshrc do Kalang..."); um feito pelo administrador fica.

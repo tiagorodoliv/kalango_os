@@ -407,6 +407,11 @@ Comentários, docs e commits seguem as preferências globais do Tiago (pt-BR, Co
   (a tela de login lê como `_greetd`) é recortada em círculo no Rust (o renderer de software não recorta imagem).
   O VS Code segue os botões das janelas com `window.titleBarStyle: native` (`window_buttons::sync_vscode_titlebar`,
   só se a pessoa não escolheu) e o Ptyxis (`org.gnome.Ptyxis`) é o "Terminal" da dock.
+- **Tela de login com a aparência da conta (2026-12-04), como no macOS:** a área de trabalho publica o `aparencia.conf`
+  (e a imagem própria, `<conta>.jpg`) em `/var/lib/kalango/aparencia-login` (1733, criada pelo postinst;
+  `src/shell/login_look.rs`: arquivo novo + `rename`, nunca segue link); o greeter aplica destaque, tema e papel de
+  parede da conta escolhida, só de arquivo comum cujo dono é a conta. Antes o login abria sempre no padrão (ciano) e
+  só a tela de bloqueio tinha o tema da pessoa. Com papel de parede, o login esconde os circuitos e escurece 40%.
 - **Trocar de usuário sem fechar a sessão (2026-11-14), como no Ubuntu:** `kalango-trocar-usuario` (tela de
   bloqueio, painel rápido) bloqueia e abre `kalango-trocar@N.service` (greetd extra, `/etc/greetd/trocar.toml`,
   `--vt N`, N = 8 a 12; reusa um VT com tela de login sem ninguém). Polkit `50-kalango-trocar.rules`: sessão local

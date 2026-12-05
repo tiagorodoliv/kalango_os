@@ -282,6 +282,12 @@ fn sync_gtk_theme(mode: ThemeMode) {
 /// faz, um processo por sessão): margem da dock no labwc, destaque do GTK e
 /// cor das pastas (tema de ícones).
 fn sync_system(ui: &AppWindow, now: &Prefs, before: Option<&Prefs>) {
+    // Cópia para a tela de login (cor, tema e papel de parede desta conta);
+    // a imagem própria só quando ela muda.
+    let image_changed = before.is_none_or(|b| b.wallpaper != now.wallpaper || b.wallpaper_file != now.wallpaper_file);
+    let custom = (image_changed && now.wallpaper == crate::shell::wallpaper::CUSTOM)
+        .then(|| std::path::Path::new(&now.wallpaper_file));
+    crate::shell::login_look::publish(&now.to_text(), custom);
     if before.is_none_or(|b| b.dock_margins() != now.dock_margins()) {
         crate::shell::labwc::set_dock_margins(now.dock_margins());
     }
@@ -338,7 +344,7 @@ pub fn clamp_dock_size(px: i32) -> i32 {
 
 impl Prefs {
     /// Lê as preferências atuais do global `Theme`.
-    fn from_ui(ui: &AppWindow) -> Prefs {
+    pub fn from_ui(ui: &AppWindow) -> Prefs {
         let t = ui.global::<Theme>();
         Prefs {
             accent_index: t.get_accent_index(),
@@ -372,7 +378,7 @@ impl Prefs {
     }
 
     /// Aplica as preferências ao global `Theme`.
-    fn apply(&self, ui: &AppWindow) {
+    pub fn apply(&self, ui: &AppWindow) {
         let t = ui.global::<Theme>();
         t.set_accent_index(self.accent_index);
         t.set_mode(self.mode);

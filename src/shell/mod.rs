@@ -28,6 +28,7 @@ pub mod osd;
 pub mod greeter;
 pub mod integrity;
 pub mod labwc;
+pub mod login_look;
 pub mod outputs;
 pub mod session;
 #[cfg(target_os = "linux")]

@@ -181,7 +181,7 @@ pub fn import(source: &Path) -> Result<PathBuf, String> {
 
 /// Carrega o papel de parede `index` para uma tela de `screen_width` pixels
 /// (`file` = a imagem própria, para [`CUSTOM`]).
-fn load(index: i32, screen_width: u32, file_path: &str) -> Image {
+pub fn load(index: i32, screen_width: u32, file_path: &str) -> Image {
     if index == CUSTOM {
         return Image::load_from_path(Path::new(file_path)).unwrap_or_default();
     }

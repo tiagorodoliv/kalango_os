@@ -15,6 +15,8 @@
 //! Sem `$GREETD_SOCK` (desenvolvimento) qualquer senha não vazia entra.
 
 use crate::common::i18n::tr;
+use crate::settings::appearance::Prefs;
+use crate::shell::{login_look, wallpaper};
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::os::unix::net::UnixStream;
@@ -246,6 +248,9 @@ pub fn install(ui: &AppWindow) {
         .and_then(|p| first_human_user(&p))
         .unwrap_or_else(|| ("user".into(), tr("User", "Usuário").into()));
     shell.set_user_photo(crate::common::face::photo_or_empty(&user));
+    // Aparência padrão (para quem não publicou a sua) e a da conta escolhida.
+    let base = Prefs::from_ui(ui);
+    apply_look(ui, &base, &user);
     shell.set_login_user(user.into());
     shell.set_user_initial(initial(&name).into());
     shell.set_user_name(name.into());
@@ -318,16 +323,53 @@ pub fn install(ui: &AppWindow) {
 
     // "Outro usuário": a UI troca o login e o Rust atualiza nome e avatar.
     let weak = ui.as_weak();
+    let base = base.clone();
     shell.on_choose_user(move |user| {
         let Some(ui) = weak.upgrade() else { return };
         let shell = ui.global::<Shell>();
         let name = display_name(&user);
         shell.set_user_photo(crate::common::face::photo_or_empty(&user));
+        apply_look(&ui, &base, &user);
         shell.set_login_user(user);
         shell.set_user_initial(initial(&name).into());
         shell.set_user_name(name.into());
         refresh_sessions(&ui);
     });
+}
+
+/// Cor de destaque, tema e papel de parede da conta `login` na tela de login
+/// (os que ela publicou em [`login_look::DIR`]; sem eles, os padrões).
+fn apply_look(ui: &AppWindow, base: &Prefs, login: &str) {
+    let uid = std::fs::read_to_string("/etc/passwd")
+        .ok()
+        .and_then(|p| crate::settings::users::people(&p).into_iter().find(|x| x.login == login))
+        .map(|x| x.uid);
+    let prefs = uid
+        .and_then(|uid| login_look::read_conf(login, uid))
+        .map(|text| Prefs::parse(&text, base))
+        .unwrap_or_else(|| base.clone());
+    prefs.apply(ui);
+    let image = if prefs.wallpaper == wallpaper::CUSTOM {
+        uid.and_then(|uid| login_look::custom_wallpaper(login, uid))
+            .and_then(|bytes| image::load_from_memory(&bytes).ok())
+            .map(|img| {
+                let rgba = img.to_rgba8();
+                let buffer = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
+                    rgba.as_raw(),
+                    rgba.width(),
+                    rgba.height(),
+                );
+                slint::Image::from_rgba8(buffer)
+            })
+            .unwrap_or_default()
+    } else {
+        let width = match ui.window().size().width {
+            0 => 1920,
+            w => w,
+        };
+        wallpaper::load(prefs.wallpaper, width, "")
+    };
+    ui.global::<Shell>().set_wallpaper(image);
 }
 
 thread_local! {

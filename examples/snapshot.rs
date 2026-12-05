@@ -463,4 +463,13 @@ fn main() {
     // Login no tema claro: confere a variante do logotipo com letras escuras.
     ui.set_screen(Screen::Login);
     save(&window, &out.join("login_claro_roxo.png"));
+
+    // Login com a aparência da conta (papel de parede e destaque roxo escuro).
+    theme.set_mode(kalango_os::ThemeMode::Glass);
+    let papel = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/wallpapers/16x9/Kalango_PretoAzul_1920x1080.png");
+    if let Ok(img) = slint::Image::load_from_path(&papel) {
+        theme.set_wallpaper(1);
+        ui.global::<kalango_os::Shell>().set_wallpaper(img);
+        save(&window, &out.join("login_papel_de_parede.png"));
+    }
 }
