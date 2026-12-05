@@ -366,7 +366,7 @@ Comentários, docs e commits seguem as preferências globais do Tiago (pt-BR, Co
   `gnome-shell`, que recomenda o **gdm3**, e o gdm3 instalado vira o `display-manager.service` (greetd desligado): a ISO
   abria o GNOME. Agora `distro/apt/kalango-sem-gnome.pref` (Pin-Priority -1 para gdm3, gnome-shell e
   xdg-desktop-portal-gnome) vai para `config/archives` e `/etc/apt/preferences.d` (pelo `build.sh`) e no pacote; o
-  `kalango-shell` tem `Conflicts: gdm3` e o postinst devolve o `display-manager` ao greetd. O apt usa o
+  postinst do `kalango-shell` devolve o `display-manager` ao greetd. **Nunca `Conflicts` com pacote já instalado** (0.1.1-21/-22 tinham `Conflicts: gdm3`: o full-upgrade retinha o pacote e as Atualizações diziam "instaladas"); o `kalango-atualizar` pede pelo nome os `kalango*` retidos e a página avisa o que ficou. O apt usa o
   `xdg-desktop-portal-gtk` (Provides xdg-desktop-portal-backend). Ícone duplicado "calamares-install-debian" na ISO
   live: `etc/xdg/autostart/calamares-desktop-icon.desktop` com `Hidden=true`. **Pacote recomendado novo: conferir se
   não puxa outro ambiente gráfico** (`apt-get install -s`).
