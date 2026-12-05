@@ -1,0 +1,30 @@
+Avatares em foto do KalangOS (assets/avatares/fotos.py).
+Todas as fotos são de domínio público ou CC0; os créditos ficam aqui por cortesia.
+
+arara.jpg: Ara ararauna portrait Rhodes.jpg — Jebulon (CC0)
+    https://commons.wikimedia.org/wiki/File:Ara_ararauna_portrait_Rhodes.jpg
+cachorro.jpg: Labrador Retriever portrait.jpg — Herwig Kavallar (Public domain)
+    https://commons.wikimedia.org/wiki/File:Labrador_Retriever_portrait.jpg
+cafe.jpg: Latte art heart Garden Caffé Portugal 20190118.jpg — Londonjackbooks (CC0)
+    https://commons.wikimedia.org/wiki/File:Latte_art_heart_Garden_Caff%C3%A9_Portugal_20190118.jpg
+foguete.jpg: Iridium-1 Launch (32312419215).jpg — SpaceX (CC0)
+    https://commons.wikimedia.org/wiki/File:Iridium-1_Launch_(32312419215).jpg
+gato.jpg: Orange Tabby, Staring.jpg — Whtwtr (CC0)
+    https://commons.wikimedia.org/wiki/File:Orange_Tabby,_Staring.jpg
+girassol.jpg: Helianthus annuusPFP.jpg — Jebulon (Public domain)
+    https://commons.wikimedia.org/wiki/File:Helianthus_annuusPFP.jpg
+ipe.jpg: Flores de ipê rosa.jpg — Mauro Halpern (Public domain)
+    https://commons.wikimedia.org/wiki/File:Flores_de_ip%C3%AA_rosa.jpg
+lua.jpg: Full moon.jpeg — NASA/JPL/USGS (Public domain)
+    https://commons.wikimedia.org/wiki/File:Full_moon.jpeg
+mandacaru.jpg: Cereus jamacaru 00.jpg — Prince Molokomme (CC0)
+    https://commons.wikimedia.org/wiki/File:Cereus_jamacaru_00.jpg
+montanha.jpg: Lake Mountain Landscape.jpg — Bonnie Moreland (CC0)
+    https://commons.wikimedia.org/wiki/File:Lake_Mountain_Landscape.jpg
+onda.jpg: Big ocean surf wave (Unsplash).jpg — Austin Schmid schmidy (CC0)
+    https://commons.wikimedia.org/wiki/File:Big_ocean_surf_wave_(Unsplash).jpg
+saturno.jpg: PIA05380 - Saturn from Cassini Orbiter (square).jpg — NASA/JPL/Space Science Institute (Public domain)
+    https://commons.wikimedia.org/wiki/File:PIA05380_-_Saturn_from_Cassini_Orbiter_(square).jpg
+terra.jpg: The Blue Marble (remastered).jpg — NASA/Apollo 17 crew; taken by either Harrison Schmitt or Ron Evans (Public domain)
+    https://commons.wikimedia.org/wiki/File:The_Blue_Marble_(remastered).jpg
+calango.jpg: papel de parede CalangoPedra do KalangOS (GPL-3.0-or-later)

@@ -1,24 +1,10 @@
 # Novidades da próxima versão do kalango-shell. O gerar-deb.sh as põe na
 # descrição do pacote e a página Configurações → Atualizações as mostra antes
-# de instalar. Uma linha curta por novidade, embaixo de [pt] e de Firewall: pergunta também pelas portas UDP (jogos, Remote Play do Steam) e a página mostra na hora as regras novas
-[en]
+# de instalar. Uma linha curta por novidade, embaixo de [pt] e de [en]
 # (cada marcador sozinho na linha).
 [pt]
-Tela de login com a cor, o tema e o papel de parede da sua conta
-Foto da conta: galeria com avatares prontos ou uma foto sua
-Num Lock lembrado entre os boots, também na tela de login
-Gerenciador de arquivos: caminho sem contorno quebrado e botões no tema
-Web apps do navegador fixados na dock com o ícone certo
-Data e hora em Idioma e região: hora e fuso automáticos ou escolhidos, e hora manual
-Relógio certo em dual boot com o Windows (hora pela internet)
-Atualizações: chegam também a quem ficou com o gdm3, e a página avisa o que não pôde ser instalado
+Foto da conta: avatares com fotos de verdade (arara, mandacaru, calango, ipê, Terra, Lua e mais)
+Firewall: pergunta também pelas portas UDP (jogos, Remote Play do Steam) e a página mostra na hora as regras novas
 [en]
-Login screen with your account's color, theme and wallpaper
-Account photo: gallery with ready-made avatars or a photo of your own
-Num Lock remembered across boots, also on the login screen
-File manager: path bar without the broken outline, buttons follow the theme
-Browser web apps pinned to the dock with the right icon
-Date and time in Language & Region: automatic or chosen time and time zone, and manual time
-Correct clock when dual booting with Windows (time from the internet)
-Updates: now reach systems left with gdm3, and the page says what could not be installed
+Account photo: avatars are now real photos (macaw, cactus, lizard, ipê tree, Earth, Moon and more)
 Firewall: also asks about UDP ports (games, Steam Remote Play) and the page shows new rules right away

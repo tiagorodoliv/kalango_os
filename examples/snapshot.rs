@@ -363,8 +363,7 @@ fn main() {
         a.set_form("".into());
         // Galeria de fotos padrão (avatares do repositório).
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("distro/config/includes.chroot/usr/share/kalango/avatares");
-        let mut files: Vec<_> = std::fs::read_dir(&dir).map(|d| d.flatten().map(|e| e.path()).collect()).unwrap_or_default();
-        files.sort();
+        let files = kalango_os::common::face::avatars_in(&dir);
         let imgs: Vec<slint::Image> = files.iter().filter_map(|f| kalango_os::common::face::round_image(f)).collect();
         a.set_avatars(slint::ModelRc::from(Rc::new(slint::VecModel::from(imgs))));
         a.set_photo_gallery(true);

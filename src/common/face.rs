@@ -78,13 +78,21 @@ fn open(path: &Path) -> Option<DynamicImage> {
     image::ImageReader::open(path).ok()?.with_guessed_format().ok()?.decode().ok()
 }
 
-/// Pasta dos avatares padrão (pacote kalango-shell, `assets/avatares/gerar.py`).
+/// Pasta dos avatares padrão (pacote kalango-shell; fotos de `assets/avatares/fotos.py`
+/// e o da marca de `assets/avatares/gerar.py`).
 pub const AVATARS_DIR: &str = "/usr/share/kalango/avatares";
 
 /// Avatares padrão, o do Kalango primeiro e os outros por nome.
 pub fn avatars() -> Vec<PathBuf> {
-    let mut list: Vec<PathBuf> = std::fs::read_dir(AVATARS_DIR)
-        .map(|d| d.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "png")).collect())
+    avatars_in(Path::new(AVATARS_DIR))
+}
+
+/// Avatares (PNG ou JPEG; as fotos são JPEG) da pasta `dir`, o do Kalango
+/// primeiro e os outros por nome.
+pub fn avatars_in(dir: &Path) -> Vec<PathBuf> {
+    let image = |p: &Path| p.extension().and_then(|e| e.to_str()).is_some_and(|e| matches!(e, "png" | "jpg" | "jpeg"));
+    let mut list: Vec<PathBuf> = std::fs::read_dir(dir)
+        .map(|d| d.flatten().map(|e| e.path()).filter(|p| image(p)).collect())
         .unwrap_or_default();
     list.sort_by_key(|p| (p.file_stem().is_none_or(|s| s != "kalango"), p.clone()));
     list
