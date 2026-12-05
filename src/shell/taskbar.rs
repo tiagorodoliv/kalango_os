@@ -64,6 +64,13 @@ pub fn match_desktop<'a>(app_id: &str, apps: &'a [DesktopApp]) -> Option<&'a Des
         .find(|d| stem(d) == a)
         .or_else(|| apps.iter().find(|d| !d.wm_class.is_empty() && d.wm_class.to_lowercase() == a))
         .or_else(|| apps.iter().find(|d| d.program().to_lowercase() == a))
+        // Web apps do Chrome/Brave/Edge: no Wayland a janela se chama como o
+        // ícone ("brave-<id>-Default"), e o StartupWMClass ("crx_<id>") é o
+        // do X11.
+        .or_else(|| apps.iter().find(|d| desktop::icon_name(&d.icon).to_lowercase() == a))
+        .or_else(|| {
+            apps.iter().find(|d| d.wm_class.strip_prefix("crx_").is_some_and(|id| !id.is_empty() && a.contains(&id.to_lowercase())))
+        })
         .or_else(|| apps.iter().find(|d| stem(d).rsplit('.').next() == Some(a.as_str())))
 }
 
@@ -440,6 +447,18 @@ mod tests {
         .unwrap();
         assert_eq!(dock_id_with("kalango-calculadora", std::slice::from_ref(&calc)), Some(calc.id()));
         assert_eq!(dock_id_with("xyz", &apps).as_deref(), Some("window:xyz"));
+        // Web app do Brave em Flatpak (janela "brave-<id>-Default" no Wayland).
+        let pwa = desktop::parse(
+            Path::new("/h/.local/share/applications/com.brave.Browser.flextop.brave-abc-Default.desktop"),
+            "[Desktop Entry]\nType=Application\nName=GitHub\nExec=flatpak run com.brave.Browser --app-id=abc\n\
+             Icon=/h/.var/app/com.brave.Browser/data/icons/hicolor/512x512/apps/brave-abc-Default.png\n\
+             StartupWMClass=crx_abc\n",
+        )
+        .unwrap();
+        let web = [pwa];
+        let id = web[0].id();
+        assert_eq!(dock_id_with("brave-abc-Default", &web), Some(id.clone()));
+        assert_eq!(dock_id_with("crx_abc", &web), Some(id));
     }
 
     fn win(id: u32, minimized: bool) -> Window {

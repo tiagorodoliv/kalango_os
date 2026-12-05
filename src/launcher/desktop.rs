@@ -424,6 +424,16 @@ pub fn find_themed_icon(icon: &str, theme: &str, dirs: &[PathBuf]) -> Option<Pat
     None
 }
 
+/// Nome do ícone de um `Icon=`: o próprio nome, ou o nome do arquivo sem a
+/// extensão quando é um caminho.
+pub fn icon_name(icon: &str) -> &str {
+    if !icon.starts_with('/') {
+        return icon;
+    }
+    let file = icon.rsplit('/').next().unwrap_or(icon);
+    file.rsplit_once('.').map_or(file, |(name, _)| name)
+}
+
 /// Acha o arquivo do ícone (`Icon=`): no tema de ícones atual (e nos que ele
 /// herda), senão no hicolor/Adwaita e em `/usr/share/pixmaps`. `None` se não
 /// achar; o menu mostra a inicial do app.
@@ -433,7 +443,14 @@ pub fn find_icon(icon: &str, dirs: &[PathBuf]) -> Option<PathBuf> {
     }
     let path = Path::new(icon);
     if path.is_absolute() {
-        return path.is_file().then(|| path.to_path_buf());
+        if path.is_file() {
+            return Some(path.to_path_buf());
+        }
+        // Caminho que não existe aqui: o Brave/Chrome em Flatpak grava o do
+        // sandbox dele (~/.var/app/...), e o mesmo ícone fica no hicolor de
+        // ~/.local/share/icons. Procura pelo nome.
+        let name = icon_name(icon);
+        return if name.is_empty() || name.contains('/') { None } else { find_icon(name, dirs) };
     }
     if let Some(found) = find_themed_icon(icon, &current_icon_theme(), dirs) {
         return Some(found);
