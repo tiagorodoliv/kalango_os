@@ -412,6 +412,10 @@ Comentários, docs e commits seguem as preferências globais do Tiago (pt-BR, Co
   `src/shell/login_look.rs`: arquivo novo + `rename`, nunca segue link); o greeter aplica destaque, tema e papel de
   parede da conta escolhida, só de arquivo comum cujo dono é a conta. Antes o login abria sempre no padrão (ciano) e
   só a tela de bloqueio tinha o tema da pessoa. Com papel de parede, o login esconde os circuitos e escurece 40%.
+- **Num Lock lembrado (2026-12-04):** o labwc só liga o Num Lock com `<keyboard><numlock>on</numlock>`; a área de
+  trabalho lê o LED (`/sys/class/leds/*::numlock`, `src/shell/numlock.rs`), grava `~/.config/kalango/teclado.conf`,
+  põe no rc.xml do usuário (`labwc::set_numlock`) e publica `<conta>.teclado` para a tela de login, que troca a cópia
+  do rc.xml dela (`$KALANGO_GREETER_CONF`, do `kalango-greeter`) e dá `labwc --reconfigure`.
 - **Trocar de usuário sem fechar a sessão (2026-11-14), como no Ubuntu:** `kalango-trocar-usuario` (tela de
   bloqueio, painel rápido) bloqueia e abre `kalango-trocar@N.service` (greetd extra, `/etc/greetd/trocar.toml`,
   `--vt N`, N = 8 a 12; reusa um VT com tela de login sem ninguém). Polkit `50-kalango-trocar.rules`: sessão local

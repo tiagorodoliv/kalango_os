@@ -349,6 +349,9 @@ fn apply_look(ui: &AppWindow, base: &Prefs, login: &str) {
         .map(|text| Prefs::parse(&text, base))
         .unwrap_or_else(|| base.clone());
     prefs.apply(ui);
+    if let Some(on) = uid.and_then(|uid| login_look::read_extra(login, "teclado", uid)).and_then(|t| crate::shell::numlock::parse(&t)) {
+        set_numlock(on);
+    }
     let image = if prefs.wallpaper == wallpaper::CUSTOM {
         uid.and_then(|uid| login_look::custom_wallpaper(login, uid))
             .and_then(|bytes| image::load_from_memory(&bytes).ok())
@@ -370,6 +373,18 @@ fn apply_look(ui: &AppWindow, base: &Prefs, login: &str) {
         wallpaper::load(prefs.wallpaper, width, "")
     };
     ui.global::<Shell>().set_wallpaper(image);
+}
+
+/// Liga/desliga o Num Lock da tela de login: troca na cópia do rc.xml do
+/// greeter (`$KALANGO_GREETER_CONF`) e pede ao labwc para reler.
+fn set_numlock(on: bool) {
+    let Some(dir) = std::env::var_os("KALANGO_GREETER_CONF") else { return };
+    let rc = Path::new(&dir).join("rc.xml");
+    let Ok(xml) = std::fs::read_to_string(&rc) else { return };
+    let Some(new) = crate::shell::labwc::set_numlock_xml(&xml, on) else { return };
+    if new != xml && std::fs::write(&rc, new).is_ok() {
+        let _ = std::process::Command::new("labwc").arg("--reconfigure").status();
+    }
 }
 
 thread_local! {

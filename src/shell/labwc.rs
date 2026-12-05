@@ -195,6 +195,8 @@ struct Wanted {
     window_theme: Option<(String, String)>,
     /// Atalhos de teclado da pessoa (`src/settings/shortcuts.rs`).
     shortcuts: Option<crate::settings::shortcuts::Conf>,
+    /// Num Lock ao iniciar o labwc (`src/shell/numlock.rs`): o último estado.
+    numlock: Option<bool>,
 }
 
 static WANTED: std::sync::Mutex<Option<Wanted>> = std::sync::Mutex::new(None);
@@ -216,6 +218,30 @@ pub fn set_dock_margins(margins: Margins) {
 /// Atalhos de teclado trocados e próprios (Configurações → Idioma e região).
 pub fn set_shortcuts(conf: crate::settings::shortcuts::Conf) -> bool {
     update(|w| w.shortcuts = (conf != Default::default()).then_some(conf))
+}
+
+/// Num Lock ligado/desligado quando o labwc inicia (o último estado da
+/// pessoa; `None` = o padrão do labwc, que não mexe).
+pub fn set_numlock(on: Option<bool>) -> bool {
+    update(|w| w.numlock = on)
+}
+
+/// Põe `<numlock>on|off</numlock>` no começo do primeiro `<keyboard>` (tira
+/// um que já houver). `None` se não há `<keyboard>`.
+pub fn set_numlock_xml(xml: &str, on: bool) -> Option<String> {
+    let mut xml = xml.to_string();
+    while let (Some(a), Some(b)) = (xml.find("<numlock>"), xml.find("</numlock>")) {
+        if b < a {
+            break;
+        }
+        // Tira também o recuo e a quebra de linha da linha antiga.
+        let start = xml[..a].rfind('\n').map_or(a, |n| if xml[n + 1..a].trim().is_empty() { n } else { a });
+        xml.replace_range(start..b + "</numlock>".len(), "");
+    }
+    let at = xml.find("<keyboard>")? + "<keyboard>".len();
+    let value = if on { "on" } else { "off" };
+    xml.insert_str(at, &format!("\n    <numlock>{value}</numlock>"));
+    Some(xml)
 }
 
 /// Posição e tamanho da janela da dock (`src/shell/dock.rs`); `None` = a do
@@ -381,6 +407,9 @@ fn build(system_xml: &str, w: &Wanted) -> Option<String> {
     );
     if let Some(conf) = &w.shortcuts {
         xml = crate::settings::shortcuts::apply(&xml, conf);
+    }
+    if let Some(on) = w.numlock {
+        xml = set_numlock_xml(&xml, on)?;
     }
     if let Some(m) = w.margins {
         if margins_of(&xml) != Some(m) {
@@ -563,6 +592,18 @@ pub fn sync_layouts_menu() {
 mod tests {
     use super::*;
 
+    #[test]
+    fn num_lock_no_rc_xml() {
+        let xml = "<labwc_config>\n  <keyboard>\n    <keybind key=\"W-a\"/>\n  </keyboard>\n</labwc_config>\n";
+        let on = set_numlock_xml(xml, true).unwrap();
+        assert!(on.contains("<keyboard>\n    <numlock>on</numlock>\n    <keybind"));
+        let off = set_numlock_xml(&on, false).unwrap();
+        assert_eq!(off.matches("<numlock>").count(), 1);
+        assert!(off.contains("<numlock>off</numlock>"));
+        assert_eq!(set_numlock_xml(&off, true).unwrap(), on);
+        assert!(set_numlock_xml("<labwc_config/>", true).is_none());
+    }
+
     /// Comentários XML bem formados: `--` dentro de `<!-- -->` é proibido e o
     /// labwc perde as regras dali para frente (a dock escondida abria no meio
     /// da tela, atrás das janelas, em 2026-11-17).
@@ -601,6 +642,7 @@ mod tests {
                     command: "sh -c 'gimp && echo <ok>'".into(),
                 }],
             }),
+            numlock: Some(true),
         };
         let xml = build(system, &w).expect("build");
         comments_ok(&xml).unwrap();

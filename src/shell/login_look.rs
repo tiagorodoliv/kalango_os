@@ -43,6 +43,26 @@ fn write_public(dir: &Path, name: &str, bytes: &[u8]) -> std::io::Result<()> {
     })
 }
 
+/// Publica `<conta>.<sufixo>` (outro dado da conta para a tela de login, como
+/// o Num Lock).
+pub fn publish_extra(suffix: &str, text: &str) {
+    let dir = Path::new(DIR);
+    let Ok(login) = std::env::var("USER") else { return };
+    if valid_login(&login) && dir.is_dir() {
+        let _ = write_public(dir, &format!("{login}.{suffix}"), text.as_bytes());
+    }
+}
+
+/// Lê `<conta>.<sufixo>` publicado pela conta `login` (dono `uid`).
+pub fn read_extra(login: &str, suffix: &str, uid: u32) -> Option<String> {
+    if !valid_login(login) {
+        return None;
+    }
+    let mut text = String::new();
+    open_owned(Path::new(DIR), &format!("{login}.{suffix}"), uid)?.read_to_string(&mut text).ok()?;
+    Some(text)
+}
+
 /// Publica a aparência de quem está usando (área de trabalho, ao entrar e a
 /// cada mudança). `custom` = a imagem própria escolhida, se for o caso.
 /// Sem a pasta (sistema antigo), não faz nada.

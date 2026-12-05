@@ -18,4 +18,6 @@ export LIBSEAT_BACKEND=logind
 # tela de login (o externo, se houver) antes de a janela abrir.
 CONF=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/kalango-greeter.XXXXXX") &&
 	cp -r /etc/kalango/greeter/. "$CONF/" || CONF=/etc/kalango/greeter
+# O shell liga o Num Lock da conta escolhida nessa cópia (labwc --reconfigure).
+export KALANGO_GREETER_CONF="$CONF"
 exec labwc -C "$CONF" -s "sh -c '/usr/local/lib/kalango/greeter-monitores \"$CONF\"; kalango-shell --greeter; labwc --exit'"
