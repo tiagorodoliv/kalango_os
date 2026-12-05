@@ -116,7 +116,6 @@ Section: x11
 Priority: optional
 Depends: labwc, libc6, foot, zsh, zsh-autosuggestions, zsh-syntax-highlighting, fonts-droid-fallback, grim, wf-recorder, wl-clipboard, ufw, playerctl, brightnessctl, ptyxis, accountsservice, libglib2.0-bin, systemd-timesyncd | time-daemon, kalango-papeis-de-parede
 Recommends: sound-theme-freedesktop, steam-devices, shotwell, celluloid
-Conflicts: gdm3
 Installed-Size: $(du -sk "$P/usr" | cut -f1)
 Homepage: https://github.com/tiagorodoliv/kalango_os
 Description: Interface do KalangOS (barra, dock, menu e Configurações)
@@ -132,9 +131,11 @@ set -e
 
 if [ "$1" = configure ]; then
 	# Sem o GNOME: o Shotwell (recomendado acima) puxava o gdm3 pelo portal do
-	# GNOME, e o gdm3 virava a tela de login no lugar do greetd. O Conflicts
-	# tira o gdm3 de quem já o recebeu; a regra do apt impede que volte e que
-	# o gnome-shell venha junto.
+	# GNOME, e o gdm3 virava a tela de login no lugar do greetd. A regra do apt
+	# impede que ele volte e que o gnome-shell venha junto; quem já o recebeu
+	# fica com ele desligado (abaixo). Sem "Conflicts: gdm3": com ele, o
+	# full-upgrade das Atualizações retinha o pacote em vez de tirar o gdm3, e
+	# essas máquinas não recebiam mais nenhuma versão (0.1.1-21 e -22).
 	install -D -m 0644 /usr/share/kalango/apt/kalango-sem-gnome.pref \
 		/etc/apt/preferences.d/kalango-sem-gnome.pref
 	# Tela de login de volta para o greetd (o KalangOS), se outra a tomou.

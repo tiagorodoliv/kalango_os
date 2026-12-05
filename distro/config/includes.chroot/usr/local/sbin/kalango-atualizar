@@ -16,11 +16,16 @@ procurar)
 	exec apt-get update -q
 	;;
 instalar)
-	exec apt-get -y -q \
+	set -- -y -q \
 		-o APT::Status-Fd=1 \
 		-o Dpkg::Options::=--force-confdef \
-		-o Dpkg::Options::=--force-confold \
-		full-upgrade
+		-o Dpkg::Options::=--force-confold
+	apt-get "$@" full-upgrade
+	# Pacote do KalangOS que o full-upgrade reteve (ex.: pede tirar outro
+	# pacote): pedido pelo nome, o apt resolve. As Configurações conferem
+	# depois o que ficou sem instalar.
+	retidos=$(apt list --upgradable 2>/dev/null | sed -n 's#^\(kalango[a-z0-9.+-]*\)/.*#\1#p')
+	[ -z "$retidos" ] || exec apt-get "$@" install --only-upgrade $retidos
 	;;
 *)
 	echo "uso: kalango-atualizar procurar|instalar" >&2

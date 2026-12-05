@@ -311,6 +311,21 @@ fn install(ui: &AppWindow) {
             });
             let _ = Command::new("flatpak").args(["update", "-y", "--noninteractive"]).stdin(Stdio::null()).status();
         }
+        // O apt sai com 0 mesmo retendo pacotes ("kept back"): conferir o que
+        // ficou para não dizer "instaladas" com a mesma lista na tela.
+        let left = held_back(&apt, &read_updates().0);
+        if !left.is_empty() {
+            return finish(
+                weak,
+                false,
+                format!(
+                    "{} {}",
+                    tr("These updates could not be installed:", "Estas atualizações não puderam ser instaladas:"),
+                    left.join(", ")
+                ),
+                reboot,
+            );
+        }
         let message = if reboot {
             tr("Updates installed. Restart to finish.", "Atualizações instaladas. Reinicie para concluir.")
         } else {
@@ -318,6 +333,16 @@ fn install(ui: &AppWindow) {
         };
         finish(weak, true, message.into(), reboot);
     });
+}
+
+/// Pacotes de `before` que continuam em `after` com a mesma versão nova
+/// (o apt os reteve).
+pub fn held_back(before: &[Package], after: &[Package]) -> Vec<String> {
+    before
+        .iter()
+        .filter(|b| after.iter().any(|a| a.name == b.name && a.new == b.new))
+        .map(|b| b.name.clone())
+        .collect()
 }
 
 /// Liga a página Atualizações (Configurações, sessão real).
@@ -347,6 +372,16 @@ pub fn install_page(ui: &AppWindow, mode: Mode) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pacote_retido() {
+        let p = |n: &str, v: &str| Package { name: n.into(), old: "1".into(), new: v.into(), notes: String::new() };
+        let antes = [p("kalango-shell", "0.1.1-22"), p("firefox-esr", "2")];
+        assert_eq!(held_back(&antes, &[p("kalango-shell", "0.1.1-22")]), ["kalango-shell"]);
+        // Saiu versão mais nova no meio: não é retenção.
+        assert!(held_back(&antes, &[p("kalango-shell", "0.1.1-23")]).is_empty());
+        assert!(held_back(&antes, &[]).is_empty());
+    }
 
     #[test]
     fn novidades_na_descricao() {

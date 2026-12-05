@@ -6,9 +6,11 @@ Relógio certo em dual boot com o Windows: hora sincronizada pela internet (syst
 Foto da conta em Usuários: aparece na tela de login, no menu de apps e nas Configurações
 O terminal aberto pela dock não cria mais um segundo ícone
 VS Code com a barra de título do sistema: os botões seguem o estilo escolhido na Aparência
+Atualizações: chegam também a quem ficou com o gdm3, e a página avisa o que não pôde ser instalado
 [en]
 Date and time in Language & Region: automatic time from the internet, automatic or chosen time zone, manual time
 Correct clock when dual booting with Windows: time synchronized from the internet (systemd-timesyncd)
 Account photo in Users: shown on the login screen, in the app menu and in Settings
 The terminal opened from the dock no longer adds a second icon
 VS Code uses the system title bar: the buttons follow the style chosen in Appearance
+Updates: now reach systems left with gdm3, and the page says what could not be installed
