@@ -3,8 +3,8 @@
 # de instalar. Uma linha curta por novidade, embaixo de [pt] e de [en]
 # (cada marcador sozinho na linha).
 [pt]
-Foto da conta: avatares com fotos de verdade (arara, mandacaru, calango, ipê, Terra, Lua e mais)
-Firewall: pergunta também pelas portas UDP (jogos, Remote Play do Steam) e a página mostra na hora as regras novas
+Encaixe de janelas: a janela acompanha o mouse até a borda da tela
+Assistente de encaixe: Super+← ou → põe a janela numa metade e as outras aparecem para escolher a da outra metade
 [en]
-Account photo: avatars are now real photos (macaw, cactus, lizard, ipê tree, Earth, Moon and more)
-Firewall: also asks about UDP ports (games, Steam Remote Play) and the page shows new rules right away
+Window snapping: the window follows the mouse all the way to the screen edge
+Snap assist: Super+← or → puts a window on one half and shows the others to pick one for the other half
