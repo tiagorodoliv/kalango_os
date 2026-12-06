@@ -155,6 +155,10 @@ pub fn parse(path: &Path, content: &str) -> Option<DesktopApp> {
 
 /// Quebra o `Exec=` em argumentos: respeita aspas duplas e barras invertidas
 /// e tira os códigos de campo (`%f`, `%U`, `%i`...); `%%` vira `%`.
+///
+/// Aceita também aspas simples (texto literal, como no shell): a especificação
+/// não as prevê, mas o Chrome e o Brave gravam assim os atalhos de apps da web
+/// (`flatpak 'run' ...`) e o GLib as aceita.
 pub fn parse_exec(exec: &str) -> Vec<String> {
     let mut args = Vec::new();
     let mut current = String::new();
@@ -164,6 +168,10 @@ pub fn parse_exec(exec: &str) -> Vec<String> {
 
     while let Some(c) = chars.next() {
         match c {
+            '\'' if !quoted => {
+                current.extend(chars.by_ref().take_while(|&c| c != '\''));
+                has_arg = true;
+            }
             '"' => {
                 quoted = !quoted;
                 has_arg = true;
@@ -551,6 +559,11 @@ Exec=gimp-2.10 --new
         assert_eq!(parse_exec("prog --taxa=50%%"), ["prog", "--taxa=50%"]);
         assert_eq!(parse_exec("\"/opt/meu app/bin\" --a"), ["/opt/meu app/bin", "--a"]);
         assert_eq!(parse_exec("/usr/bin/thunar"), ["/usr/bin/thunar"]);
+        assert_eq!(
+            parse_exec("flatpak 'run' '--command=brave' 'com.brave.Browser' '--app-id=abc'"),
+            ["flatpak", "run", "--command=brave", "com.brave.Browser", "--app-id=abc"]
+        );
+        assert_eq!(parse_exec("sh -c 'a \"b\" %c'"), ["sh", "-c", "a \"b\" %c"]);
     }
 
     #[test]

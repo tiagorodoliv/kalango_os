@@ -4,5 +4,7 @@
 # (cada marcador sozinho na linha).
 [pt]
 Os programas abrem logo ao entrar na sessão (antes ficavam 25 s sem responder)
+Apps da web do Chrome e do Brave fixados na dock abrem de novo
 [en]
 Apps open right away after logging in (they used to hang for 25 s)
+Chrome and Brave web apps pinned to the dock open again
