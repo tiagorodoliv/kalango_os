@@ -1,0 +1,11 @@
+#!/bin/sh
+# KalangOS: tela de ligar/desligar do KalangOS (Plymouth) no lugar da do Debian.
+# O postinst do kalango-shell já faz isso, mas só se o plymouth chegou antes
+# dele na montagem; aqui vale sempre. A initramfs da ISO é feita depois dos
+# hooks pelo live-build, já com o tema.
+set -e
+
+if command -v plymouth-set-default-theme >/dev/null 2>&1 &&
+	[ -f /usr/share/plymouth/themes/kalango/kalango.plymouth ]; then
+	plymouth-set-default-theme kalango
+fi

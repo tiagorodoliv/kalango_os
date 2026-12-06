@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=KalangOS
+Description=Tela de ligar e desligar do KalangOS
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/kalango
+ScriptFile=/usr/share/plymouth/themes/kalango/kalango.script

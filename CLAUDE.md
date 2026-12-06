@@ -245,6 +245,11 @@ Comentários, docs e commits seguem as preferências globais do Tiago (pt-BR, Co
   (`SnapAssist` em `switcher.slint`, `Switcher.assist-side` e `area-*` = margens do labwc); escolhida, `Tracker::activate`
   e, com ela em foco, `wtype -k XF86Launch5..8` (atalhos escondidos com `SnapToEdge` no rc.xml; o labwc aceita atalho de
   teclado virtual). Quartos e maximizar não têm assistente. Pendente: divisória que redimensiona as duas janelas.
+- **Tela de ligar/desligar (2026-12-06):** tema Plymouth próprio `usr/share/plymouth/themes/kalango` (plugin script:
+  fundo `#07090d`, logotipo, três pontinhos pulsando, campo de senha do disco criptografado; imagens por
+  `assets/plymouth/gerar.py`, só biblioteca padrão). Vai no pacote; o postinst faz `plymouth-set-default-theme kalango` e
+  `update-initramfs -u` só quando o tema ou os arquivos mudam (marca `/var/lib/kalango/plymouth-tema`); hook `0180` na
+  ISO e `plymouthcfg.conf` no Calamares. Antes aparecia o ceratopsian do Debian.
 - **Tela cheia sem dock (2026-11-18):** `toplevels` lê o estado 3 (tela cheia); app em foco em tela cheia →
   `Shell.app-fullscreen` → `dock::install` fecha a dock em janela própria/faixa (sem mexer no rc.xml) e reabre depois.
 - **Ícones em pixel inteiro:** `AppIcon` arredonda tamanho e posição (frações deformavam a borda dos ícones).

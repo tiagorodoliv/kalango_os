@@ -107,6 +107,10 @@ sh "$DISTRO/icones/claros.sh" "$P/usr/share/icons" "$DISTRO/.cache"
 # Sem o GNOME (distro/apt/kalango-sem-gnome.pref): o postinst a põe em
 # /etc/apt/preferences.d. O Shotwell puxava o gdm3, que tomava a tela de login.
 install -D -m 0644 "$DISTRO/apt/kalango-sem-gnome.pref" "$P/usr/share/kalango/apt/kalango-sem-gnome.pref"
+# Tela de ligar/desligar do KalangOS (Plymouth; imagens de
+# assets/plymouth/gerar.py). O postinst a escolhe no lugar da do Debian.
+mkdir -p "$P/usr/share/plymouth/themes/kalango"
+cp -p "$INC/usr/share/plymouth/themes/kalango/"* "$P/usr/share/plymouth/themes/kalango/"
 # Sem escrita para grupo/outros (as cópias do repositório vêm com 775/664).
 chmod -R go-w "$P"
 
@@ -253,6 +257,21 @@ if [ "$1" = configure ] && command -v gtk-update-icon-cache >/dev/null 2>&1; the
 	done
 fi
 
+if [ "$1" = configure ] && command -v plymouth-set-default-theme >/dev/null 2>&1; then
+	# Tela de ligar/desligar do KalangOS no lugar da do Debian. O tema vai na
+	# initramfs: ela só é refeita quando o tema escolhido ou os arquivos dele
+	# mudam (marca com o resumo em /var/lib/kalango/plymouth-tema).
+	TEMA=/usr/share/plymouth/themes/kalango
+	if [ "$(plymouth-set-default-theme 2>/dev/null || true)" != kalango ]; then
+		plymouth-set-default-theme kalango || true
+	fi
+	RESUMO="$(plymouth-set-default-theme 2>/dev/null || true) $(cat "$TEMA"/* | md5sum | cut -d' ' -f1)"
+	MARCA=/var/lib/kalango/plymouth-tema
+	if [ "$(cat "$MARCA" 2>/dev/null || true)" != "$RESUMO" ] && command -v update-initramfs >/dev/null 2>&1; then
+		update-initramfs -u && { mkdir -p "${MARCA%/*}"; echo "$RESUMO" >"$MARCA"; } || true
+	fi
+fi
+
 # Sem pedido de reiniciar: a área de trabalho percebe a versão nova e oferece
 # recarregar a interface sem fechar os apps (src/shell/update.rs).
 exit 0
@@ -283,6 +302,12 @@ fi
 if [ "$1" = remove ] || [ "$1" = purge ]; then
 	# Índices que o postinst gerou nos temas de ícones claros.
 	rm -f /usr/share/icons/Flat-Remix-Blue-Light/icon-theme.cache /usr/share/icons/Kalango-*-Claro/icon-theme.cache
+	# Tela de ligar/desligar de volta à do Debian (o tema saiu com o pacote).
+	if [ "$(plymouth-set-default-theme 2>/dev/null || true)" = kalango ]; then
+		plymouth-set-default-theme --reset || true
+		update-initramfs -u || true
+	fi
+	rm -f /var/lib/kalango/plymouth-tema
 fi
 exit 0
 POSTRM

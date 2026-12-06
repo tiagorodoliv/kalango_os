@@ -1,0 +1,126 @@
+# Tela de ligar e desligar do KalangOS (Plymouth, plugin script).
+# Fundo do tema escuro, o logotipo e três pontinhos na cor
+# de destaque. Pede a senha do disco criptografado num campo como o da tela de
+# login. Imagens: assets/plymouth/gerar.py.
+
+Window.SetBackgroundTopColor(0.027, 0.035, 0.051);     # #07090d
+Window.SetBackgroundBottomColor(0.027, 0.035, 0.051);
+
+largura = Window.GetWidth();
+altura = Window.GetHeight();
+x0 = Window.GetX();
+y0 = Window.GetY();
+meio_x = x0 + largura / 2;
+meio_y = y0 + altura / 2;
+
+# Tamanho proporcional à tela (base 1080 de altura), sem passar do original.
+escala = altura / 1080;
+if (escala > 1.5) escala = 1.5;
+if (escala < 0.6) escala = 0.6;
+
+# Logotipo (o calango já vem nele) um pouco acima do meio.
+logo_img = Image("kalango-logo.png");
+logo_l = Math.Int(360 * escala);
+logo_a = Math.Int(logo_l * logo_img.GetHeight() / logo_img.GetWidth());
+logo = Sprite(logo_img.Scale(logo_l, logo_a));
+logo.SetX(meio_x - logo_l / 2);
+logo.SetY(meio_y - logo_a / 2 - 30 * escala);
+
+# Três pontinhos que pulsam um depois do outro.
+ponto_img = Image("ponto.png");
+espaco = 22;
+pontos_y = meio_y + logo_a / 2 + 40 * escala;
+for (i = 0; i < 3; i++) {
+    ponto[i] = Sprite(ponto_img);
+    ponto[i].SetX(meio_x - ponto_img.GetWidth() / 2 + (i - 1) * espaco);
+    ponto[i].SetY(pontos_y);
+    ponto[i].SetOpacity(0.25);
+}
+
+tempo = 0;
+pedindo_senha = 0;
+
+fun atualizar() {
+    global.tempo++;
+    for (i = 0; i < 3; i++) {
+        onda = Math.Sin(tempo / 8 - i * 0.9);
+        if (onda < 0) onda = 0;
+        if (pedindo_senha) ponto[i].SetOpacity(0);
+        else ponto[i].SetOpacity(0.25 + 0.75 * onda);
+    }
+}
+Plymouth.SetRefreshFunction(atualizar);
+
+#--- Mensagens (fsck, avisos) --------------------------------------------------
+
+fun texto(t, tamanho, r, g, b) {
+    return Image.Text(t, r, g, b, 1, "Sans " + tamanho);
+}
+
+mensagem = Sprite();
+fun mostrar_mensagem(t) {
+    img = texto(t, 11, 0.545, 0.596, 0.647);                # #8b98a5
+    mensagem.SetImage(img);
+    mensagem.SetX(meio_x - img.GetWidth() / 2);
+    mensagem.SetY(y0 + altura - 60 * escala);
+}
+Plymouth.SetMessageFunction(mostrar_mensagem);
+
+#--- Senha do disco criptografado ----------------------------------------------
+
+campo_img = Image("campo.png");
+bolinha_img = Image("bolinha.png");
+campo = Sprite();
+pergunta = Sprite();
+campo_x = meio_x - campo_img.GetWidth() / 2;
+campo_y = pontos_y - 6;
+bolinhas[0] = NULL;
+
+fun limpar_bolinhas() {
+    for (i = 0; global.bolinhas[i]; i++)
+        global.bolinhas[i].SetOpacity(0);
+}
+
+fun pedir_senha(prompt, quantas) {
+    global.pedindo_senha = 1;
+    campo.SetImage(campo_img);
+    campo.SetX(campo_x);
+    campo.SetY(campo_y);
+    campo.SetOpacity(1);
+    img = texto(prompt, 12, 0.902, 0.929, 0.953);           # #e6edf3
+    pergunta.SetImage(img);
+    pergunta.SetX(meio_x - img.GetWidth() / 2);
+    pergunta.SetY(campo_y - img.GetHeight() - 12);
+    pergunta.SetOpacity(1);
+    limpar_bolinhas();
+    # Cabem 22 bolinhas no campo; depois disso não aumenta.
+    mostrar = quantas;
+    if (mostrar > 22) mostrar = 22;
+    for (i = 0; i < mostrar; i++) {
+        if (!global.bolinhas[i]) global.bolinhas[i] = Sprite();
+        global.bolinhas[i].SetImage(bolinha_img);
+        global.bolinhas[i].SetX(campo_x + 16 + i * 13);
+        global.bolinhas[i].SetY(campo_y + (campo_img.GetHeight() - bolinha_img.GetHeight()) / 2);
+        global.bolinhas[i].SetZ(10);
+        global.bolinhas[i].SetOpacity(1);
+    }
+}
+Plymouth.SetDisplayPasswordFunction(pedir_senha);
+
+fun pergunta_comum(prompt, entrada) {
+    pedir_senha(prompt, 0);
+    img = texto(entrada, 12, 0.902, 0.929, 0.953);
+    global.bolinhas[0] = Sprite(img);
+    global.bolinhas[0].SetX(campo_x + 16);
+    global.bolinhas[0].SetY(campo_y + (campo_img.GetHeight() - img.GetHeight()) / 2);
+    global.bolinhas[0].SetZ(10);
+}
+Plymouth.SetDisplayQuestionFunction(pergunta_comum);
+
+fun normal() {
+    global.pedindo_senha = 0;
+    campo.SetOpacity(0);
+    pergunta.SetOpacity(0);
+    limpar_bolinhas();
+}
+Plymouth.SetDisplayNormalFunction(normal);
