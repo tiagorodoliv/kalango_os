@@ -202,6 +202,18 @@ fn config_path() -> Option<PathBuf> {
     Some(base.join("kalango/energia.conf"))
 }
 
+/// O que vale de verdade nesta sessão: na ISO live nunca bloqueia nem
+/// suspende por tempo (como no Ubuntu). A pessoa não sabe a senha da conta
+/// live, e suspender ou bloquear no meio da instalação a deixava presa na
+/// tela de bloqueio. Apagar a tela continua.
+pub fn for_session(p: &Prefs, live: bool) -> Prefs {
+    if live {
+        Prefs { lock: false, suspend_battery: 0, suspend_ac: 0, ..p.clone() }
+    } else {
+        p.clone()
+    }
+}
+
 fn read_prefs() -> Prefs {
     config_path().and_then(|p| fs::read_to_string(p).ok()).map(|t| Prefs::parse(&t)).unwrap_or_default()
 }
@@ -424,14 +436,15 @@ fn install_idle(ui: &AppWindow) -> Timer {
     // novo a cada 3 s, só quando a escolha mudar.
     let mut failed: Option<Vec<String>> = None;
     let mut last_mtime: Option<SystemTime> = None;
-    let mut prefs = read_prefs();
+    let live = crate::launcher::recent::is_live();
+    let mut prefs = for_session(&read_prefs(), live);
     let mut first = true;
     let timer = Timer::default();
     let mut check = move || {
         let mtime = config_path().and_then(|p| fs::metadata(p).ok()).and_then(|m| m.modified().ok());
         if mtime != last_mtime || first {
             last_mtime = mtime;
-            prefs = read_prefs();
+            prefs = for_session(&read_prefs(), live);
         }
         first = false;
         let fullscreen = weak.upgrade().is_some_and(|ui| ui.global::<crate::Shell>().get_app_fullscreen());
@@ -502,6 +515,12 @@ mod tests {
         // Na tomada, "nunca" suspende.
         let ac = swayidle_args(&p, true, false).join(" | ");
         assert!(!ac.contains("systemctl suspend"));
+        // Na ISO live: apaga a tela, mas não bloqueia nem suspende.
+        let live = swayidle_args(&for_session(&p, true), false, false).join(" | ");
+        assert!(live.contains("timeout | 300 | wlopm"), "{live}");
+        assert!(!live.contains("timeout | 300 | kalango-bloquear") && !live.contains("before-sleep"), "{live}");
+        assert!(!live.contains("systemctl suspend"), "{live}");
+        assert_eq!(for_session(&p, false), p);
         // Sem apagar nem bloquear.
         let none = swayidle_args(&Prefs { blank: 0, suspend_battery: 0, suspend_ac: 0, lock: false }, false, false).join(" ");
         assert!(!none.contains("wlopm --off") && !none.contains("before-sleep"));

@@ -3,8 +3,8 @@
 # de instalar. Uma linha curta por novidade, embaixo de [pt] e de [en]
 # (cada marcador sozinho na linha).
 [pt]
-Encaixe de janelas: a janela acompanha o mouse até a borda da tela
-Assistente de encaixe: Super+← ou → põe a janela numa metade e as outras aparecem para escolher a da outra metade
+Encaixe de janelas: arrastar uma janela até a borda também mostra as outras para a outra metade
+Pendrive de instalação: a tela não bloqueia nem suspende sozinha durante a instalação
 [en]
-Window snapping: the window follows the mouse all the way to the screen edge
-Snap assist: Super+← or → puts a window on one half and shows the others to pick one for the other half
+Window snapping: dragging a window to the edge also shows the others for the other half
+Install USB: the screen no longer locks or suspends by itself during the installation

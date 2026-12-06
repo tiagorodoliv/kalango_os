@@ -12,6 +12,10 @@ DIR=/etc/kalango/bloqueio
 RUN=${XDG_RUNTIME_DIR:-/tmp}
 CONF=${XDG_CONFIG_HOME:-$HOME/.config}
 
+# Na ISO live não bloqueia (como no Ubuntu): ninguém sabe a senha da conta
+# live, e bloquear no meio da instalação prendia a pessoa na tela de bloqueio.
+[ -d /run/live/medium ] && exit 0
+
 # Já bloqueada (Super+L e depois a tela apagou, ou a tampa): nada a fazer.
 pgrep -u "$(id -u)" -x gtklock >/dev/null 2>&1 && exit 0
 pgrep -u "$(id -u)" -x swaylock >/dev/null 2>&1 && exit 0
