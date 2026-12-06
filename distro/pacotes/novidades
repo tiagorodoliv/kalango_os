@@ -3,6 +3,6 @@
 # de instalar. Uma linha curta por novidade, embaixo de [pt] e de [en]
 # (cada marcador sozinho na linha).
 [pt]
-Tela de ligar e desligar do KalangOS no lugar da do Debian
+Os programas abrem logo ao entrar na sessão (antes ficavam 25 s sem responder)
 [en]
-KalangOS boot and shutdown screen instead of Debian's
+Apps open right away after logging in (they used to hang for 25 s)

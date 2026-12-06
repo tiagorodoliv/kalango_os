@@ -5,7 +5,8 @@
 # ele (/usr/local/bin, /usr/local/sbin, /usr/local/lib/kalango e o hook de
 # suspensão kalango-radios), copiados de distro/config/includes.chroot. Assim o
 # dpkg é dono desses arquivos e uma versão nova no repositório apt os troca
-# pela página Atualizações. Os arquivos de /etc continuam só na ISO.
+# pela página Atualizações. Os arquivos de /etc continuam só na ISO
+# (exceto a escolha dos portais, conffile).
 #
 # O terminal também vai no pacote, para quem só atualiza pelo apt (instalado
 # por uma ISO antiga): os temas do foot (/usr/share/kalango/terminal) e o
@@ -107,6 +108,10 @@ sh "$DISTRO/icones/claros.sh" "$P/usr/share/icons" "$DISTRO/.cache"
 # Sem o GNOME (distro/apt/kalango-sem-gnome.pref): o postinst a põe em
 # /etc/apt/preferences.d. O Shotwell puxava o gdm3, que tomava a tela de login.
 install -D -m 0644 "$DISTRO/apt/kalango-sem-gnome.pref" "$P/usr/share/kalango/apt/kalango-sem-gnome.pref"
+# Portais da sessão só pelo GTK: sem isso o xdg-desktop-portal esperava 25 s
+# pelo do GNOME a cada login e os apps não abriam nesse tempo.
+install -D -m 0644 "$INC/etc/xdg/xdg-desktop-portal/labwc-portals.conf" \
+	"$P/etc/xdg/xdg-desktop-portal/labwc-portals.conf"
 # Tela de ligar/desligar do KalangOS (Plymouth; imagens de
 # assets/plymouth/gerar.py). O postinst a escolhe no lugar da do Debian.
 mkdir -p "$P/usr/share/plymouth/themes/kalango"
@@ -132,6 +137,8 @@ Description: Interface do KalangOS (barra, dock, menu e Configurações)
  impressoras, atualizações e o conserto do Wi-Fi/Bluetooth ao acordar).
 $(novidades)
 CTRL
+# Únicos arquivos do pacote em /etc: o dpkg guarda a mudança feita pelo administrador.
+echo /etc/xdg/xdg-desktop-portal/labwc-portals.conf >"$P/DEBIAN/conffiles"
 # A sessão aberta continua com o binário antigo até entrar de novo.
 cat >"$P/DEBIAN/postinst" <<'POST'
 #!/bin/sh

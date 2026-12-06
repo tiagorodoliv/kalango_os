@@ -250,6 +250,13 @@ Comentários, docs e commits seguem as preferências globais do Tiago (pt-BR, Co
   `assets/plymouth/gerar.py`, só biblioteca padrão). Vai no pacote; o postinst faz `plymouth-set-default-theme kalango` e
   `update-initramfs -u` só quando o tema ou os arquivos mudam (marca `/var/lib/kalango/plymouth-tema`); hook `0180` na
   ISO e `plymouthcfg.conf` no Calamares. Antes aparecia o ceratopsian do Debian.
+- **Apps travados 25 s ao entrar (2026-12-06, 0.1.1-30):** o `labwc-portals.conf` do labwc pede `wlr;*`; sem o
+  portal wlr, o `*` pegava o `xdg-desktop-portal-gnome` (instalado junto com o Shotwell antes da regra do apt), que só
+  sobe com `graphical-session.target` do GNOME: o `xdg-desktop-portal` esperava 25 s e todo app GTK (Thunar, Ptyxis)
+  esperava junto, depois abriam de uma vez. `/etc/xdg/xdg-desktop-portal/labwc-portals.conf` = `gtk` (ISO e pacote,
+  único conffile). Log no journal: "Failed to create settings proxy ... portal.desktop.gnome: Timeout". **Ler o
+  journal do host daqui:** `flatpak override --filesystem=/var/log/journal:ro` (feito) + `journalctl` do host pelo
+  loader com `--library-path .../x86_64-linux-gnu:.../x86_64-linux-gnu/systemd -D /var/log/journal/<id>`.
 - **Tela cheia sem dock (2026-11-18):** `toplevels` lê o estado 3 (tela cheia); app em foco em tela cheia →
   `Shell.app-fullscreen` → `dock::install` fecha a dock em janela própria/faixa (sem mexer no rc.xml) e reabre depois.
 - **Ícones em pixel inteiro:** `AppIcon` arredonda tamanho e posição (frações deformavam a borda dos ícones).
