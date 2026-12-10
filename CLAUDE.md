@@ -452,8 +452,10 @@ Comentários, docs e commits seguem as preferências globais do Tiago (pt-BR, Co
   só a tela de bloqueio tinha o tema da pessoa. Com papel de parede, o login esconde os circuitos e escurece 40%.
 - **Num Lock lembrado (2026-12-04):** o labwc só liga o Num Lock com `<keyboard><numlock>on</numlock>`; a área de
   trabalho lê o LED (`/sys/class/leds/*::numlock`, `src/shell/numlock.rs`), grava `~/.config/kalango/teclado.conf`,
-  põe no rc.xml do usuário (`labwc::set_numlock`) e publica `<conta>.teclado` para a tela de login, que troca a cópia
-  do rc.xml dela (`$KALANGO_GREETER_CONF`, do `kalango-greeter`) e dá `labwc --reconfigure`.
+  põe no rc.xml do usuário (`labwc::set_numlock`) e publica `<conta>.teclado` para a tela de login. **O labwc 0.8
+  só aplica o `<numlock>` quando um teclado aparece** (`new_keyboard`; o `--reconfigure` não mexe nos teclados ligados):
+  por isso o `kalango-greeter` roda `kalango-shell --greeter-numlock=<cópia>` **antes** do `exec labwc`, com o estado
+  da conta padrão (2026-12-09; antes a tela de login abria sempre com o Num Lock desligado).
 - **Trocar de usuário sem fechar a sessão (2026-11-14), como no Ubuntu:** `kalango-trocar-usuario` (tela de
   bloqueio, painel rápido) bloqueia e abre `kalango-trocar@N.service` (greetd extra, `/etc/greetd/trocar.toml`,
   `--vt N`, N = 8 a 12; reusa um VT com tela de login sem ninguém). Polkit `50-kalango-trocar.rules`: sessão local
