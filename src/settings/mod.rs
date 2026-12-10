@@ -5,6 +5,7 @@
 //! - [`netconfig`]: IP fixo das conexões e VPN (OpenVPN, WireGuard);
 //! - [`bluetooth`]: ligar, procurar, parear e conectar aparelhos (BlueZ);
 //! - [`displays`]: monitores (resolução, escala, rotação, arranjo) pelo `wlr-randr`;
+//! - [`pointer`]: mouse e touchpad (velocidade, toque para clicar...) no labwc;
 //! - [`power`]: energia (modo de desempenho, apagar a tela, suspender, tampa);
 //! - [`users`]: contas de usuário (senha, criar, tipo, remover);
 //! - [`printers`]: impressoras de rede e USB (CUPS);
@@ -22,6 +23,7 @@ pub mod device;
 pub mod displays;
 pub mod firewall;
 pub mod netconfig;
+pub mod pointer;
 pub mod power;
 pub mod printers;
 pub mod region;

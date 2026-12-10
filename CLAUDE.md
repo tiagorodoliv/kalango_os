@@ -262,6 +262,15 @@ Comentários, docs e commits seguem as preferências globais do Tiago (pt-BR, Co
   `input:analog-stereo` e `pro-audio` (som ia para a HDMI). Drop-ins `usr/lib/systemd/user/{pipewire,pipewire-pulse}
   .{socket,service}.d`, `wireplumber.service.d` e `filter-chain.service.d` com `ConditionUser=!_greetd` (ISO e pacote).
   Diagnóstico: `wpctl status` sem o "Sink" analógico + `pw-cli enum-params <card> EnumProfile`.
+- **Mouse e touchpad (2026-12-10), como no Ubuntu:** Configurações → Mouse e touchpad (página 15, depois de Monitores;
+  `PointerPage`, global `Pointer` em `ui/pointer.slint`, `src/settings/pointer.rs`). Mouse: velocidade, aceleração,
+  velocidade da rolagem (`scrollFactor`), rolagem natural, botão principal (canhoto, vale também no touchpad). Touchpad
+  (só se `/proc/bus/input/devices` tem um aparelho `INPUT_PROP_POINTER` + `BTN_TOOL_FINGER`): ligado/desligado com
+  mouse/desligado (`sendEventsMode`), velocidade, tocar para clicar, rolagem natural, desligar enquanto digita, clique
+  direito com dois dedos ou no canto (`clickMethod`). `~/.config/kalango/mouse.conf` só com o que a pessoa mudou; a área
+  de trabalho põe o `<libinput>` (categorias `touchpad` e `non-touch`) no rc.xml do usuário (`labwc::set_pointer`) e o
+  `--reconfigure` aplica nos aparelhos ligados. Sem escolha, nada no rc.xml (padrões do labwc). O labwc 0.8 não tem
+  `scrollMethod` (rolagem pela borda).
 - **Notificações (2026-12-09), como no GNOME/macOS:** servidor próprio de `org.freedesktop.Notifications`
   (`kalango-shell --notificacoes`, `src/shell/notifications/`; zbus bloqueante + interface privada
   `org.kalango.Notificacoes` Fechar/Limpar/Acionar no mesmo nome). A área de trabalho o abre ao entrar e

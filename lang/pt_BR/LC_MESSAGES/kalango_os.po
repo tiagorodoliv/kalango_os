@@ -1896,3 +1896,97 @@ msgstr "Balões"
 
 msgid "List only"
 msgstr "Só lista"
+
+# Mouse e touchpad
+msgid "Mouse & touchpad"
+msgstr "Mouse e touchpad"
+
+msgid "MOUSE"
+msgstr "MOUSE"
+
+msgid "TOUCHPAD"
+msgstr "TOUCHPAD"
+
+msgid "Pointer speed"
+msgstr "Velocidade do ponteiro"
+
+msgid "How far the pointer moves with the mouse"
+msgstr "Quanto o ponteiro anda com o mouse"
+
+msgid "How far the pointer moves with the finger"
+msgstr "Quanto o ponteiro anda com o dedo"
+
+msgid "Mouse acceleration"
+msgstr "Aceleração do mouse"
+
+msgid "Fast movements take the pointer farther"
+msgstr "Movimentos rápidos levam o ponteiro mais longe"
+
+msgid "Scroll speed"
+msgstr "Velocidade da rolagem"
+
+msgid "How much each step of the wheel scrolls"
+msgstr "Quanto cada passo da roda rola"
+
+msgid "Natural scrolling"
+msgstr "Rolagem natural"
+
+msgid "The content follows the wheel, like on a phone"
+msgstr "O conteúdo acompanha a roda, como no celular"
+
+msgid "The content follows the fingers, like on a phone"
+msgstr "O conteúdo acompanha os dedos, como no celular"
+
+msgid "Primary button"
+msgstr "Botão principal"
+
+msgid "Right: for left-handed use (also on the touchpad)"
+msgstr "Direito: para canhotos (vale também no touchpad)"
+
+msgid "Touchpad"
+msgstr "Touchpad"
+
+msgid "Turns off while a mouse is connected"
+msgstr "Desliga enquanto houver um mouse ligado"
+
+msgid "Turned off"
+msgstr "Desligado"
+
+msgid "Always on"
+msgstr "Sempre ligado"
+
+msgid "Off with mouse"
+msgstr "Desligado com mouse"
+
+msgid "Tap to click"
+msgstr "Tocar para clicar"
+
+msgid "A light tap clicks; two fingers, right click"
+msgstr "Um toque leve clica; com dois dedos, clique direito"
+
+msgid "Disable while typing"
+msgstr "Desligar enquanto digita"
+
+msgid "Ignores the palm resting on the touchpad"
+msgstr "Ignora a palma da mão encostada no touchpad"
+
+msgid "Right click"
+msgstr "Clique direito"
+
+msgid "Pressing the touchpad: the default depends on the model"
+msgstr "Apertando o touchpad: o padrão depende do modelo"
+
+msgid "Pressing the touchpad"
+msgstr "Apertando o touchpad"
+
+msgid "Two fingers"
+msgstr "Dois dedos"
+
+msgid "Corner"
+msgstr "Canto"
+
+msgid "Restore defaults"
+msgstr "Restaurar o padrão"
+
+msgid "Normal"
+msgstr "Normal"

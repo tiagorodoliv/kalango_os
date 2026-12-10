@@ -1,0 +1,26 @@
+// Mouse e touchpad (Configurações → Mouse e touchpad): o que a página mostra
+// e grava. O Rust (`src/settings/pointer.rs`) preenche e recebe as escolhas.
+
+export global Pointer {
+    /// Há um touchpad (notebook): mostra a parte do touchpad.
+    in property <bool> has-touchpad: false;
+    /// Velocidade do ponteiro, 0 (devagar) a 1 (rápido); 0,5 = normal.
+    in property <float> mouse-speed: 0.5;
+    in-out property <bool> mouse-accel: true;
+    in-out property <bool> mouse-natural: false;
+    /// Quanto cada passo da roda rola (0,25 a 3; 1 = normal).
+    in property <float> scroll-factor: 1.0;
+    in-out property <bool> left-handed: false;
+    /// 0 ligado, 1 desligado com mouse ligado, 2 desligado.
+    in property <int> touchpad-mode: 0;
+    in property <float> touchpad-speed: 0.5;
+    in-out property <bool> tap: true;
+    in-out property <bool> touchpad-natural: false;
+    in-out property <bool> disable-while-typing: true;
+    /// 0 dois dedos, 1 canto de baixo à direita, -1 o padrão do touchpad.
+    in property <int> right-click: -1;
+    /// Grava uma escolha (chave e valor como no `mouse.conf`).
+    callback set(string, string);
+    /// Volta tudo ao padrão.
+    callback reset();
+}

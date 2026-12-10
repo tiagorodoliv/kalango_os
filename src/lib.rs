@@ -84,6 +84,7 @@ pub fn build_mode(mode: Mode) -> Result<(AppWindow, Vec<slint::Timer>), slint::P
     sharing::install(&ui, mode);
     timers.extend(crate::settings::firewall::install(&ui, mode));
     timers.extend(crate::settings::shortcuts::install(&ui, mode));
+    timers.extend(crate::settings::pointer::install(&ui, mode));
     #[cfg(target_os = "linux")]
     timers.extend(shell::trash::install(&ui, mode));
     #[cfg(target_os = "linux")]

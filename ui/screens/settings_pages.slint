@@ -14,6 +14,7 @@ import { Device, InfoItem, WifiNetwork, DisplayOutput, DisplayResolution, BtDevi
 import { SectionLabel, Toggle, SliderBar, Avatar } from "../components/widgets.slint";
 import { KalangoLogo, KalangoIcon } from "../brand.slint";
 import { Notifications } from "../notifications.slint";
+import { Pointer } from "../pointer.slint";
 import { WifiList, ForgetLink } from "../components/wifi_list.slint";
 
 /// Onde o conteúdo das páginas começa (abaixo do título).
@@ -2708,6 +2709,186 @@ export component NotificationsPage inherits Rectangle {
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Mouse e touchpad
+// ---------------------------------------------------------------------------
+
+/// Linha com controle deslizante e o valor à direita ("1,5×", "Normal").
+component SliderRow inherits Row {
+    in property <float> amount;
+    in property <string> value-text;
+    callback moved(float);
+    SliderBar {
+        x: parent.width - self.width - 96px;
+        width: clamp(parent.width * 0.3, 100px, 240px);
+        value: root.amount;
+        changed(v) => { root.moved(v); }
+    }
+    Text {
+        x: parent.width - self.width - 20px;
+        width: 66px;
+        text: root.value-text;
+        color: Theme.text;
+        font-family: Theme.mono;
+        font-size: 13px;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+    }
+}
+
+/// Configurações → Mouse e touchpad (`src/settings/pointer.rs`): vale na hora
+/// para os aparelhos ligados (o labwc relê a configuração).
+export component PointerPage inherits Rectangle {
+    /// Posição do controle (0 a 1) → velocidade do libinput (-1 a 1), em passos de 0,05.
+    function speed(v: float) -> string {
+        return round((v * 2 - 1) * 20) / 20;
+    }
+    function speed-text(v: float) -> string {
+        return abs(v - 0.5) < 0.013 ? @tr("Normal") : (v > 0.5 ? "+" : "") + round((v * 2 - 1) * 100) + "%";
+    }
+    function on-off(b: bool) -> string {
+        return b ? "on" : "off";
+    }
+
+    Flickable {
+        y: Page.top - 12px;
+        height: parent.height - self.y;
+        content-height: pointer-col.preferred-height + 36px;
+        pointer-col := VerticalLayout {
+            x: 0;
+            y: 12px;
+            width: min(Page.max-width, parent.width);
+            alignment: start;
+            spacing: 12px;
+
+            SectionLabel { text: @tr("MOUSE"); }
+            Panel {
+                height: 5 * 67px;
+                VerticalLayout {
+                    SliderRow {
+                        title: @tr("Pointer speed");
+                        subtitle: @tr("How far the pointer moves with the mouse");
+                        divider: false;
+                        amount: Pointer.mouse-speed;
+                        value-text: root.speed-text(Pointer.mouse-speed);
+                        moved(v) => { Pointer.set("mouse-velocidade", root.speed(v)); }
+                    }
+                    Row {
+                        title: @tr("Mouse acceleration");
+                        subtitle: @tr("Fast movements take the pointer farther");
+                        Toggle {
+                            x: parent.width - self.width - 20px;
+                            checked <=> Pointer.mouse-accel;
+                            toggled(on) => { Pointer.set("mouse-aceleracao", root.on-off(on)); }
+                        }
+                    }
+                    SliderRow {
+                        title: @tr("Scroll speed");
+                        subtitle: @tr("How much each step of the wheel scrolls");
+                        // 0,25× a 2,25×.
+                        amount: (Pointer.scroll-factor - 0.25) / 2;
+                        value-text: round(Pointer.scroll-factor * 100) / 100 + "×";
+                        moved(v) => { Pointer.set("rolagem-velocidade", round((0.25 + v * 2) * 20) / 20); }
+                    }
+                    Row {
+                        title: @tr("Natural scrolling");
+                        subtitle: @tr("The content follows the wheel, like on a phone");
+                        Toggle {
+                            x: parent.width - self.width - 20px;
+                            checked <=> Pointer.mouse-natural;
+                            toggled(on) => { Pointer.set("mouse-rolagem-natural", root.on-off(on)); }
+                        }
+                    }
+                    Row {
+                        title: @tr("Primary button");
+                        subtitle: @tr("Right: for left-handed use (also on the touchpad)");
+                        Segmented {
+                            x: parent.width - self.width - 20px;
+                            y: (parent.height - self.height) / 2;
+                            options: [@tr("Left"), @tr("Right")];
+                            selected: Pointer.left-handed ? 1 : 0;
+                            chosen(i) => { Pointer.set("canhoto", i == 1 ? "on" : "off"); }
+                        }
+                    }
+                }
+            }
+
+            if Pointer.has-touchpad: SectionLabel { text: @tr("TOUCHPAD"); }
+            if Pointer.has-touchpad: Panel {
+                height: 6 * 67px;
+                VerticalLayout {
+                    Row {
+                        title: @tr("Touchpad");
+                        subtitle: Pointer.touchpad-mode == 1 ? @tr("Turns off while a mouse is connected")
+                            : Pointer.touchpad-mode == 2 ? @tr("Turned off") : @tr("Always on");
+                        divider: false;
+                        Segmented {
+                            x: parent.width - self.width - 20px;
+                            y: (parent.height - self.height) / 2;
+                            options: [@tr("On"), @tr("Off with mouse"), @tr("Off")];
+                            selected: Pointer.touchpad-mode;
+                            chosen(i) => { Pointer.set("touchpad", i == 0 ? "on" : i == 1 ? "sem-mouse" : "off"); }
+                        }
+                    }
+                    SliderRow {
+                        title: @tr("Pointer speed");
+                        subtitle: @tr("How far the pointer moves with the finger");
+                        amount: Pointer.touchpad-speed;
+                        value-text: root.speed-text(Pointer.touchpad-speed);
+                        moved(v) => { Pointer.set("touchpad-velocidade", root.speed(v)); }
+                    }
+                    Row {
+                        title: @tr("Tap to click");
+                        subtitle: @tr("A light tap clicks; two fingers, right click");
+                        Toggle {
+                            x: parent.width - self.width - 20px;
+                            checked <=> Pointer.tap;
+                            toggled(on) => { Pointer.set("touchpad-toque", root.on-off(on)); }
+                        }
+                    }
+                    Row {
+                        title: @tr("Natural scrolling");
+                        subtitle: @tr("The content follows the fingers, like on a phone");
+                        Toggle {
+                            x: parent.width - self.width - 20px;
+                            checked <=> Pointer.touchpad-natural;
+                            toggled(on) => { Pointer.set("touchpad-rolagem-natural", root.on-off(on)); }
+                        }
+                    }
+                    Row {
+                        title: @tr("Disable while typing");
+                        subtitle: @tr("Ignores the palm resting on the touchpad");
+                        Toggle {
+                            x: parent.width - self.width - 20px;
+                            checked <=> Pointer.disable-while-typing;
+                            toggled(on) => { Pointer.set("touchpad-digitando", root.on-off(on)); }
+                        }
+                    }
+                    Row {
+                        title: @tr("Right click");
+                        subtitle: Pointer.right-click < 0 ? @tr("Pressing the touchpad: the default depends on the model") : @tr("Pressing the touchpad");
+                        Segmented {
+                            x: parent.width - self.width - 20px;
+                            y: (parent.height - self.height) / 2;
+                            options: [@tr("Two fingers"), @tr("Corner")];
+                            selected: Pointer.right-click;
+                            chosen(i) => { Pointer.set("touchpad-clique-direito", i == 0 ? "dois-dedos" : "canto"); }
+                        }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                alignment: start;
+                PillButton {
+                    text: @tr("Restore defaults");
+                    clicked => { Pointer.reset(); }
                 }
             }
         }

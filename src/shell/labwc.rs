@@ -218,6 +218,8 @@ struct Wanted {
     shortcuts: Option<crate::settings::shortcuts::Conf>,
     /// Num Lock ao iniciar o labwc (`src/shell/numlock.rs`): o último estado.
     numlock: Option<bool>,
+    /// Mouse e touchpad (`src/settings/pointer.rs`).
+    pointer: Option<crate::settings::pointer::Conf>,
 }
 
 static WANTED: std::sync::Mutex<Option<Wanted>> = std::sync::Mutex::new(None);
@@ -241,8 +243,13 @@ pub fn set_shortcuts(conf: crate::settings::shortcuts::Conf) -> bool {
     update(|w| w.shortcuts = (conf != Default::default()).then_some(conf))
 }
 
-/// Num Lock ligado/desligado quando o labwc inicia (o último estado da
-/// pessoa; `None` = o padrão do labwc, que não mexe).
+/// Mouse e touchpad da pessoa (Configurações → Mouse e touchpad); o
+/// `labwc --reconfigure` aplica nos aparelhos já ligados.
+pub fn set_pointer(conf: crate::settings::pointer::Conf) -> bool {
+    update(|w| w.pointer = (conf != Default::default()).then_some(conf))
+}
+
+/// Num Lock ligado/desligado quando o labwc inicia (ver [`set_numlock_xml`]).
 pub fn set_numlock(on: Option<bool>) -> bool {
     update(|w| w.numlock = on)
 }
@@ -481,6 +488,9 @@ fn build(system_xml: &str, w: &Wanted) -> Option<String> {
     }
     if let Some(on) = w.numlock {
         xml = set_numlock_xml(&xml, on)?;
+    }
+    if let Some(conf) = &w.pointer {
+        xml = crate::settings::pointer::apply(&xml, conf);
     }
     if let Some(m) = w.margins {
         if margins_of(&xml) != Some(m) {
@@ -745,8 +755,16 @@ mod tests {
                 }],
             }),
             numlock: Some(true),
+            pointer: Some(crate::settings::pointer::Conf {
+                tap: Some(true),
+                mouse_speed: Some(-0.5),
+                ..Default::default()
+            }),
         };
         let xml = build(system, &w).expect("build");
+        // Mouse e touchpad: um só <libinput>, dentro do <labwc_config>.
+        assert_eq!(xml.matches("<libinput>").count(), 1);
+        assert!(xml.find("</libinput>").unwrap() < xml.find("</labwc_config>").unwrap());
         comments_ok(&xml).unwrap();
         comments_ok(TRIGGER_RULE).unwrap();
         assert!(xml.contains("kalango-dock-gatilho") && xml.contains("width=\"443\" height=\"2\""));

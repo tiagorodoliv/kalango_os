@@ -552,6 +552,24 @@ fn main() {
         n.set_items(slint::ModelRc::new(slint::VecModel::from(itens)));
     }
 
+    // Mouse e touchpad (notebook: com a parte do touchpad).
+    {
+        let p = ui.global::<kalango_os::Pointer>();
+        p.set_has_touchpad(true);
+        p.set_tap(true);
+        p.set_disable_while_typing(true);
+        p.set_mouse_accel(true);
+        p.set_mouse_speed(0.5);
+        p.set_scroll_factor(1.0);
+        p.set_touchpad_speed(0.7);
+        p.set_right_click(-1);
+        ui.set_settings_page(15);
+        ui.set_screen(Screen::Settings);
+        save(&window, &out.join("config_mouse.png"));
+        ui.set_settings_page(2);
+        ui.set_screen(Screen::Desktop);
+    }
+
     // Variações de tema para conferir a troca ao vivo.
     let theme = ui.global::<Theme>();
     theme.set_accent_index(1);
