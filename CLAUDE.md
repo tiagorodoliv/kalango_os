@@ -257,6 +257,17 @@ Comentários, docs e commits seguem as preferências globais do Tiago (pt-BR, Co
   único conffile). Log no journal: "Failed to create settings proxy ... portal.desktop.gnome: Timeout". **Ler o
   journal do host daqui:** `flatpak override --filesystem=/var/log/journal:ro` (feito) + `journalctl` do host pelo
   loader com `--library-path .../x86_64-linux-gnu:.../x86_64-linux-gnu/systemd -D /var/log/journal/<id>`.
+- **Notificações (2026-12-09), como no GNOME/macOS:** servidor próprio de `org.freedesktop.Notifications`
+  (`kalango-shell --notificacoes`, `src/shell/notifications/`; zbus bloqueante + interface privada
+  `org.kalango.Notificacoes` Fechar/Limpar/Acionar no mesmo nome). A área de trabalho o abre ao entrar e
+  `usr/share/dbus-1/services/org.kalango.Notificacoes.service` (no pacote) o ativa se um app notificar antes.
+  Balões: camada `zwlr_layer_shell_v1` no canto de cima à direita (Top; crítica = Overlay, por cima de tela cheia),
+  desenhada como o aviso de volume (`popup.rs`, `NotificationPopupView`), clique pelo `wl_pointer`; até 3, 6 s
+  (crítica fica), pausa com o mouse em cima. Histórico (50) em `$XDG_RUNTIME_DIR/kalango-notificacoes/historico`
+  (some ao sair), lista ao lado do calendário (`NotificationCenter`: Limpar, Não perturbe), ponto/sino na barra
+  (`Shell.notification-count`/`do-not-disturb`). Configurações → Notificações (página 14, depois de Monitores):
+  Não perturbe e, por app (`desktop-entry` ou nome), balões / só lista / desligado em
+  `~/.config/kalango/notificacoes.conf`; apps vistos em `~/.local/state/kalango/notificacoes-apps`.
 - **Tela cheia sem dock (2026-11-18):** `toplevels` lê o estado 3 (tela cheia); app em foco em tela cheia →
   `Shell.app-fullscreen` → `dock::install` fecha a dock em janela própria/faixa (sem mexer no rc.xml) e reabre depois.
 - **Ícones em pixel inteiro:** `AppIcon` arredonda tamanho e posição (frações deformavam a borda dos ícones).
