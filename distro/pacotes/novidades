@@ -3,8 +3,10 @@
 # de instalar. Uma linha curta por novidade, embaixo de [pt] e de [en]
 # (cada marcador sozinho na linha).
 [pt]
-Os programas abrem logo ao entrar na sessão (antes ficavam 25 s sem responder)
-Apps da web do Chrome e do Brave fixados na dock abrem de novo
+Notificações do KalangOS: balões no canto da tela e lista ao lado do calendário, com Não perturbe
+Configurações → Notificações: escolha, por app, balões, só a lista ou nada
+A tela de login já abre com o Num Lock ligado, se ele estava ligado na sua sessão
 [en]
-Apps open right away after logging in (they used to hang for 25 s)
-Chrome and Brave web apps pinned to the dock open again
+KalangOS notifications: banners in the screen corner and a list next to the calendar, with Do Not Disturb
+Settings → Notifications: choose banners, list only or nothing for each app
+The login screen opens with Num Lock on if it was on in your session
