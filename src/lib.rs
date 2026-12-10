@@ -115,9 +115,13 @@ pub fn build_mode(mode: Mode) -> Result<(AppWindow, Vec<slint::Timer>), slint::P
         shell::integrity::start();
         shell::firewall::start();
         shell::update::start();
+        // Já ao entrar: a ativação do D-Bus também o abriria na primeira
+        // notificação, mas assim nenhum outro servidor instalado pega o nome.
+        shell::notifications::spawn_server();
     }
     users::install(&ui, mode);
     shell::calendar::install(&ui, mode);
+    timers.extend(shell::notifications::install(&ui, mode));
     settings::updates::install_page(&ui, mode);
     timers.extend(printers::install(&ui, mode));
     Ok((ui, timers))
@@ -292,6 +296,13 @@ pub fn run() -> Result<(), slint::PlatformError> {
     #[cfg(target_os = "linux")]
     if let Some(request) = shell::osd::request_from_args(std::env::args()) {
         shell::osd::run(&request);
+        return Ok(());
+    }
+    // Servidor de notificações: sem janela do winit (balões numa camada do
+    // Wayland; src/shell/notifications/).
+    #[cfg(target_os = "linux")]
+    if std::env::args().any(|a| a == shell::notifications::SERVER_ARG) {
+        shell::notifications::server::run();
         return Ok(());
     }
     let mode = Mode::from_args(std::env::args());

@@ -1,0 +1,6 @@
+# Servidor de notificações do KalangOS (org.freedesktop.Notifications).
+# A área de trabalho já o abre ao entrar; isto cobre o app que manda uma
+# notificação antes disso ou depois de o servidor cair.
+[D-BUS Service]
+Name=org.freedesktop.Notifications
+Exec=/usr/local/bin/kalango-shell --notificacoes

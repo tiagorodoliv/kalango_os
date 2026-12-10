@@ -189,6 +189,11 @@ export global Shell {
     /// Gravando a tela (`wf-recorder` aberto pela captura, src/shell/capture.rs):
     /// aviso no centro da barra; Print para.
     in property <bool> recording: false;
+    /// Notificações na lista do relógio (ponto ao lado da hora na barra;
+    /// `src/shell/notifications/`).
+    in property <int> notification-count: 0;
+    /// "Não perturbe" ligado: sino cortado ao lado da hora.
+    in property <bool> do-not-disturb: false;
     /// "Identificar" monitores: número e nome do monitor desta janela.
     in property <bool> identify-visible: false;
     in property <int> identify-number: 1;

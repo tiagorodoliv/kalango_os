@@ -1,9 +1,11 @@
 // Calendário que abre ao clicar no relógio da barra (`--calendario`,
-// `src/shell/calendar.rs`): o mês com o dia de hoje em destaque, setas para
-// os outros meses e um atalho para a Agenda.
+// `src/shell/calendar.rs`): à esquerda as notificações (como no GNOME, com
+// "Não perturbe"; `ui/notifications.slint`), à direita o mês com o dia de
+// hoje em destaque, setas para os outros meses e um atalho para a Agenda.
 
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
+import { NotificationCenter } from "../notifications.slint";
 
 /// Um dia na grade do mês.
 export struct CalendarDay {
@@ -49,8 +51,9 @@ export component CalendarView inherits Rectangle {
     TouchArea { clicked => { root.close(); } }
 
     card := Rectangle {
-        width: 320px;
-        height: col.preferred-height;
+        width: row.preferred-width;
+        // A altura é a do calendário; a lista de notificações rola dentro dela.
+        height: col.preferred-height + 32px;
         x: (root.width - self.width) / 2;
         y: Theme.bar-height + 8px;
         border-radius: 16px;
@@ -62,106 +65,117 @@ export component CalendarView inherits Rectangle {
         // Absorve os cliques (não fecha).
         TouchArea { }
 
-        col := VerticalLayout {
+        row := HorizontalLayout {
             padding: 16px;
-            spacing: 10px;
+            spacing: 16px;
 
-            Text {
-                text: Calendar.today;
-                color: Theme.text;
-                font-family: Theme.sans;
-                font-size: 15px;
-                font-weight: 600;
-                overflow: elide;
+            NotificationCenter {
+                width: 344px;
+                close => { root.close(); }
             }
-            Rectangle { height: 1px; background: Theme.border; }
+            Rectangle { width: 1px; background: Theme.border; }
 
-            HorizontalLayout {
-                spacing: 4px;
+            col := VerticalLayout {
+                width: 288px;
+                spacing: 10px;
+
                 Text {
-                    text: Calendar.title;
+                    text: Calendar.today;
                     color: Theme.text;
                     font-family: Theme.sans;
-                    font-size: 14px;
+                    font-size: 15px;
                     font-weight: 600;
-                    vertical-alignment: center;
-                    horizontal-stretch: 1;
+                    overflow: elide;
                 }
-                if !Calendar.is-current-month: Rectangle {
-                    width: today-label.preferred-width + 16px;
-                    border-radius: 8px;
-                    background: today-touch.has-hover ? Theme.tile-hover : transparent;
-                    today-label := Text {
-                        text: @tr("Today");
-                        color: Theme.accent;
-                        font-family: Theme.sans;
-                        font-size: 13px;
-                        font-weight: 600;
-                    }
-                    today-touch := TouchArea { mouse-cursor: pointer; clicked => { Calendar.go-today(); } }
-                }
-                ArrowButton { icon: Icons.chevron-left; clicked => { Calendar.move-month(-1); } }
-                ArrowButton { icon: Icons.chevron-right; clicked => { Calendar.move-month(1); } }
-            }
+                Rectangle { height: 1px; background: Theme.border; }
 
-            // Dias da semana e a grade (7 colunas).
-            grid := Rectangle {
-                property <length> cell: self.width / 7;
-                height: self.cell * 0.8 + 6 * self.cell * 0.9;
-                for w[i] in Calendar.weekdays: Text {
-                    x: i * grid.cell;
-                    y: 0;
-                    width: grid.cell;
-                    height: grid.cell * 0.8;
-                    text: w;
-                    color: Theme.text-muted;
-                    font-family: Theme.sans;
-                    font-size: 12px;
-                    font-weight: 600;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                }
-                for d[i] in Calendar.days: Rectangle {
-                    x: Math.mod(i, 7) * grid.cell + (grid.cell - self.width) / 2;
-                    y: grid.cell * 0.8 + floor(i / 7) * grid.cell * 0.9 + (grid.cell * 0.9 - self.height) / 2;
-                    width: min(grid.cell, 34px);
-                    height: self.width;
-                    border-radius: self.width / 2;
-                    background: d.today ? Theme.accent : transparent;
-                    Text {
-                        text: d.number;
-                        color: d.today ? Theme.on-accent : d.in-month ? Theme.text : Theme.text-muted.with-alpha(0.5);
-                        font-family: Theme.sans;
-                        font-size: 13px;
-                        font-weight: d.today ? 700 : 400;
-                    }
-                }
-            }
-
-            if Calendar.agenda-available: Rectangle {
-                height: 36px;
-                border-radius: 10px;
-                background: agenda-touch.has-hover ? Theme.tile-hover : Theme.tile;
-                border-width: 1px;
-                border-color: Theme.border;
                 HorizontalLayout {
-                    alignment: center;
-                    spacing: 8px;
-                    Image { source: Icons.calendar; colorize: Theme.text; width: 16px; height: 16px; y: (parent.height - self.height) / 2; }
+                    spacing: 4px;
                     Text {
-                        text: @tr("Open Calendar");
+                        text: Calendar.title;
                         color: Theme.text;
                         font-family: Theme.sans;
-                        font-size: 13.5px;
+                        font-size: 14px;
                         font-weight: 600;
                         vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    if !Calendar.is-current-month: Rectangle {
+                        width: today-label.preferred-width + 16px;
+                        border-radius: 8px;
+                        background: today-touch.has-hover ? Theme.tile-hover : transparent;
+                        today-label := Text {
+                            text: @tr("Today");
+                            color: Theme.accent;
+                            font-family: Theme.sans;
+                            font-size: 13px;
+                            font-weight: 600;
+                        }
+                        today-touch := TouchArea { mouse-cursor: pointer; clicked => { Calendar.go-today(); } }
+                    }
+                    ArrowButton { icon: Icons.chevron-left; clicked => { Calendar.move-month(-1); } }
+                    ArrowButton { icon: Icons.chevron-right; clicked => { Calendar.move-month(1); } }
+                }
+
+                // Dias da semana e a grade (7 colunas).
+                grid := Rectangle {
+                    property <length> cell: self.width / 7;
+                    height: self.cell * 0.8 + 6 * self.cell * 0.9;
+                    for w[i] in Calendar.weekdays: Text {
+                        x: i * grid.cell;
+                        y: 0;
+                        width: grid.cell;
+                        height: grid.cell * 0.8;
+                        text: w;
+                        color: Theme.text-muted;
+                        font-family: Theme.sans;
+                        font-size: 12px;
+                        font-weight: 600;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    for d[i] in Calendar.days: Rectangle {
+                        x: Math.mod(i, 7) * grid.cell + (grid.cell - self.width) / 2;
+                        y: grid.cell * 0.8 + floor(i / 7) * grid.cell * 0.9 + (grid.cell * 0.9 - self.height) / 2;
+                        width: min(grid.cell, 34px);
+                        height: self.width;
+                        border-radius: self.width / 2;
+                        background: d.today ? Theme.accent : transparent;
+                        Text {
+                            text: d.number;
+                            color: d.today ? Theme.on-accent : d.in-month ? Theme.text : Theme.text-muted.with-alpha(0.5);
+                            font-family: Theme.sans;
+                            font-size: 13px;
+                            font-weight: d.today ? 700 : 400;
+                        }
                     }
                 }
-                agenda-touch := TouchArea {
-                    mouse-cursor: pointer;
-                    clicked => {
-                        Calendar.open-agenda();
-                        root.close();
+
+                if Calendar.agenda-available: Rectangle {
+                    height: 36px;
+                    border-radius: 10px;
+                    background: agenda-touch.has-hover ? Theme.tile-hover : Theme.tile;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: 8px;
+                        Image { source: Icons.calendar; colorize: Theme.text; width: 16px; height: 16px; y: (parent.height - self.height) / 2; }
+                        Text {
+                            text: @tr("Open Calendar");
+                            color: Theme.text;
+                            font-family: Theme.sans;
+                            font-size: 13.5px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                        }
+                    }
+                    agenda-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            Calendar.open-agenda();
+                            root.close();
+                        }
                     }
                 }
             }

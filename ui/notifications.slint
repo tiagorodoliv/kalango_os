@@ -1,0 +1,323 @@
+// Notificações (src/shell/notifications/): o cartão de uma notificação, os
+// balões no canto da tela (NotificationPopupView, desenhado pelo renderer de
+// software numa camada do Wayland) e a lista ao lado do calendário
+// (NotificationCenter), com "Não perturbe" e "Limpar".
+
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Toggle } from "components/widgets.slint";
+
+/// Botão de uma ação oferecida pelo app ("Responder", "Abrir pasta"...).
+export struct NotificationAction {
+    key: string,
+    label: string,
+}
+
+/// Uma notificação na lista ou num balão.
+export struct NotificationItem {
+    id: int,
+    /// Nome do app.
+    app: string,
+    title: string,
+    body: string,
+    /// "agora", "há 5 min", "14:32"...
+    time: string,
+    icon: image,
+    has-icon: bool,
+    /// Urgência crítica: borda vermelha.
+    critical: bool,
+    actions: [NotificationAction],
+}
+
+/// Um app na página Configurações → Notificações.
+export struct NotificationApp {
+    key: string,
+    name: string,
+    icon: image,
+    has-icon: bool,
+    /// 0 balões, 1 só na lista, 2 desligado.
+    mode: int,
+}
+
+export global Notifications {
+    /// Lista (mais nova primeiro): a do calendário, ou os balões na tela.
+    in property <[NotificationItem]> items;
+    in-out property <bool> do-not-disturb: false;
+    /// Apps que já mandaram notificação (Configurações).
+    in property <[NotificationApp]> apps;
+    /// Clique numa ação ou no corpo (`"default"`).
+    callback invoke(int, string);
+    /// Fechar (×): sai da lista.
+    callback dismiss(int);
+    callback clear();
+    callback set-do-not-disturb(bool);
+    /// Modo de um app (chave, 0 balões / 1 só na lista / 2 desligado).
+    callback set-app-mode(string, int);
+}
+
+component ActionButton inherits Rectangle {
+    in property <string> text;
+    callback clicked();
+    height: 28px;
+    width: label.preferred-width + 24px;
+    border-radius: 8px;
+    background: touch.has-hover ? Theme.accent.with-alpha(0.22) : Theme.accent-soft;
+    label := Text {
+        text: root.text;
+        color: Theme.accent;
+        font-family: Theme.sans;
+        font-size: 12.5px;
+        font-weight: 600;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+/// O cartão de uma notificação: ícone, app e hora, título, texto e ações.
+/// Clicar no corpo aciona a notificação; o × a dispensa.
+export component NotificationCard inherits Rectangle {
+    in property <NotificationItem> item;
+    /// Balão na tela (fundo do painel) ou item da lista (fundo de ladrilho).
+    in property <bool> banner: false;
+    /// Linhas do texto antes das reticências.
+    in property <int> body-lines: 3;
+    /// Depois de acionar (o calendário fecha).
+    callback activated();
+
+    height: content.preferred-height;
+    border-radius: 14px;
+    background: root.banner ? Theme.panel-solid : touch.has-hover ? Theme.tile-hover : Theme.tile;
+    border-width: 1px;
+    border-color: root.item.critical ? Theme.danger.with-alpha(0.75) : root.banner ? Theme.border.brighter(0.25) : Theme.border;
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            Notifications.invoke(root.item.id, "default");
+            root.activated();
+        }
+    }
+
+    content := HorizontalLayout {
+        padding: 12px;
+        padding-right: 10px;
+        spacing: 12px;
+
+        Rectangle {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            background: root.item.has-icon ? transparent : root.item.critical ? Theme.danger.with-alpha(0.16) : Theme.accent-soft;
+            if root.item.has-icon: Image {
+                source: root.item.icon;
+                width: 40px;
+                height: 40px;
+                image-fit: contain;
+            }
+            if !root.item.has-icon: Image {
+                source: Icons.bell;
+                colorize: root.item.critical ? Theme.danger : Theme.accent;
+                width: 20px;
+                height: 20px;
+            }
+        }
+
+        VerticalLayout {
+            spacing: 3px;
+            horizontal-stretch: 1;
+            HorizontalLayout {
+                spacing: 6px;
+                Text {
+                    text: root.item.app;
+                    color: Theme.text-muted;
+                    font-family: Theme.sans;
+                    font-size: 12px;
+                    font-weight: 600;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+                Text {
+                    text: root.item.time;
+                    color: Theme.text-muted;
+                    font-family: Theme.sans;
+                    font-size: 12px;
+                }
+                // Lugar do ×.
+                Rectangle { width: 22px; }
+            }
+            if root.item.title != "": Text {
+                text: root.item.title;
+                color: Theme.text;
+                font-family: Theme.sans;
+                font-size: 14px;
+                font-weight: 600;
+                overflow: elide;
+            }
+            if root.item.body != "": Text {
+                text: root.item.body;
+                color: root.item.title != "" ? Theme.text-muted : Theme.text;
+                font-family: Theme.sans;
+                font-size: 13px;
+                wrap: word-wrap;
+                overflow: elide;
+                // Altura fixa no limite: o max-height não segura texto com quebra de linha.
+                height: min(self.preferred-height, root.body-lines * 17.5px);
+            }
+            if root.item.actions.length > 0: HorizontalLayout {
+                padding-top: 6px;
+                spacing: 6px;
+                alignment: start;
+                for a in root.item.actions: ActionButton {
+                    text: a.label;
+                    clicked => {
+                        Notifications.invoke(root.item.id, a.key);
+                        root.activated();
+                    }
+                }
+            }
+        }
+    }
+
+    // Fechar (por cima do corpo, que aciona).
+    Rectangle {
+        x: parent.width - self.width - 8px;
+        y: 8px;
+        width: 24px;
+        height: 24px;
+        border-radius: 12px;
+        background: close-touch.has-hover ? Theme.tile-hover.brighter(0.1) : transparent;
+        Image {
+            source: Icons.x;
+            colorize: close-touch.has-hover ? Theme.text : Theme.text-muted;
+            width: 12px;
+            height: 12px;
+        }
+        close-touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { Notifications.dismiss(root.item.id); }
+        }
+    }
+}
+
+/// Os balões no canto da tela (até três, o mais novo em cima). A janela tem
+/// o tamanho da pilha: o Rust lê `content-height` para pedir a camada.
+export component NotificationPopupView inherits Window {
+    out property <length> content-height: col.preferred-height;
+    background: transparent;
+    no-frame: true;
+    default-font-family: "Inter";
+
+    col := VerticalLayout {
+        alignment: start;
+        spacing: 8px;
+        for n in Notifications.items: NotificationCard {
+            item: n;
+            banner: true;
+        }
+    }
+}
+
+/// A lista de notificações ao lado do calendário, com "Não perturbe" e
+/// "Limpar". `close` = fechar o calendário (depois de acionar uma).
+export component NotificationCenter inherits Rectangle {
+    callback close();
+
+    VerticalLayout {
+        spacing: 10px;
+
+        HorizontalLayout {
+            height: 28px;
+            Text {
+                text: @tr("Notifications");
+                color: Theme.text;
+                font-family: Theme.sans;
+                font-size: 15px;
+                font-weight: 600;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            if Notifications.items.length > 0: Rectangle {
+                width: clear-label.preferred-width + 20px;
+                border-radius: 8px;
+                background: clear-touch.has-hover ? Theme.tile-hover : transparent;
+                clear-label := Text {
+                    text: @tr("Clear");
+                    color: Theme.accent;
+                    font-family: Theme.sans;
+                    font-size: 13px;
+                    font-weight: 600;
+                }
+                clear-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { Notifications.clear(); }
+                }
+            }
+        }
+
+        if Notifications.items.length == 0: Rectangle {
+            vertical-stretch: 1;
+            VerticalLayout {
+                alignment: center;
+                spacing: 10px;
+                HorizontalLayout {
+                    alignment: center;
+                    Image {
+                        source: Notifications.do-not-disturb ? Icons.bell-off : Icons.bell;
+                        colorize: Theme.text-muted.with-alpha(0.6);
+                        width: 40px;
+                        height: 40px;
+                    }
+                }
+                Text {
+                    text: @tr("No notifications");
+                    color: Theme.text-muted;
+                    font-family: Theme.sans;
+                    font-size: 14px;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+
+        if Notifications.items.length > 0: Flickable {
+            vertical-stretch: 1;
+            content-height: list.preferred-height;
+            list := VerticalLayout {
+                width: parent.width;
+                alignment: start;
+                spacing: 8px;
+                for n in Notifications.items: NotificationCard {
+                    item: n;
+                    body-lines: 4;
+                    activated => { root.close(); }
+                }
+            }
+        }
+
+        Rectangle { height: 1px; background: Theme.border; }
+
+        HorizontalLayout {
+            spacing: 10px;
+            Image {
+                source: Icons.bell-off;
+                colorize: Theme.text-muted;
+                width: 16px;
+                height: 16px;
+                y: (parent.height - self.height) / 2;
+            }
+            Text {
+                text: @tr("Do not disturb");
+                color: Theme.text;
+                font-family: Theme.sans;
+                font-size: 13.5px;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            Toggle {
+                checked <=> Notifications.do-not-disturb;
+                toggled(on) => { Notifications.set-do-not-disturb(on); }
+            }
+        }
+    }
+}

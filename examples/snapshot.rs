@@ -468,6 +468,90 @@ fn main() {
         window.set_size(PhysicalSize::new((WIDTH as f32 * SCALE) as u32, (HEIGHT as f32 * SCALE) as u32));
     }
 
+    // Notificações: a lista ao lado do calendário (cheia e vazia), a barra
+    // com o ponto e com o "Não perturbe" e a página das Configurações.
+    {
+        use kalango_os::{NotificationAction, NotificationApp, NotificationItem, Notifications};
+        let icone = slint::Image::load_from_path(std::path::Path::new(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/ui/brand/kalango-icon.png"
+        )))
+        .unwrap_or_default();
+        let acoes = |lista: &[(&str, &str)]| {
+            slint::ModelRc::new(slint::VecModel::from(
+                lista.iter().map(|(k, l)| NotificationAction { key: (*k).into(), label: (*l).into() }).collect::<Vec<_>>(),
+            ))
+        };
+        let itens = vec![
+            NotificationItem {
+                id: 3,
+                app: "Firefox".into(),
+                title: "Download concluído".into(),
+                body: "kalango-os-0.1.1-mandacaru-hwe.iso (2,4 GB) foi salvo em Downloads.".into(),
+                time: "agora".into(),
+                icon: icone.clone(),
+                has_icon: true,
+                critical: false,
+                actions: acoes(&[("pasta", "Mostrar na pasta")]),
+            },
+            NotificationItem {
+                id: 2,
+                app: "Energia".into(),
+                title: "Bateria fraca".into(),
+                body: "Restam 5%. Ligue o carregador para não perder o trabalho.".into(),
+                time: "há 3 min".into(),
+                icon: slint::Image::default(),
+                has_icon: false,
+                critical: true,
+                actions: acoes(&[]),
+            },
+            NotificationItem {
+                id: 1,
+                app: "Thunderbird".into(),
+                title: "Maria Silva".into(),
+                body: "Oi! Consegui instalar o KalangOS no notebook antigo da escola e ficou bem rápido. \
+                       Amanhã te mando as fotos da sala de informática com todos os computadores ligados."
+                    .into(),
+                time: "14:32".into(),
+                icon: slint::Image::default(),
+                has_icon: false,
+                critical: false,
+                actions: acoes(&[("responder", "Responder")]),
+            },
+        ];
+        let n = ui.global::<Notifications>();
+        n.set_items(slint::ModelRc::new(slint::VecModel::from(itens.clone())));
+        let shell = ui.global::<kalango_os::Shell>();
+        shell.set_notification_count(3);
+        ui.set_mode(kalango_os::ShellMode::Calendar);
+        save(&window, &out.join("calendario_notificacoes.png"));
+        n.set_items(slint::ModelRc::default());
+        n.set_do_not_disturb(true);
+        save(&window, &out.join("calendario_sem_notificacoes.png"));
+        ui.set_mode(kalango_os::ShellMode::Desktop);
+        shell.set_do_not_disturb(true);
+        save(&window, &out.join("barra_nao_perturbe.png"));
+        shell.set_do_not_disturb(false);
+        save(&window, &out.join("barra_com_notificacoes.png"));
+        shell.set_notification_count(0);
+
+        let apps = vec![
+            NotificationApp { key: "firefox-esr".into(), name: "Firefox".into(), icon: icone.clone(), has_icon: true, mode: 0 },
+            NotificationApp { key: "thunderbird".into(), name: "Thunderbird".into(), icon: slint::Image::default(), has_icon: false, mode: 1 },
+            NotificationApp { key: "steam".into(), name: "Steam".into(), icon: slint::Image::default(), has_icon: false, mode: 2 },
+        ];
+        n.set_apps(slint::ModelRc::new(slint::VecModel::from(apps)));
+        ui.set_settings_page(14);
+        ui.set_screen(Screen::Settings);
+        save(&window, &out.join("config_notificacoes.png"));
+        n.set_do_not_disturb(false);
+        n.set_apps(slint::ModelRc::default());
+        save(&window, &out.join("config_notificacoes_vazia.png"));
+        ui.set_settings_page(2);
+        ui.set_screen(Screen::Desktop);
+        n.set_items(slint::ModelRc::new(slint::VecModel::from(itens)));
+    }
+
     // Variações de tema para conferir a troca ao vivo.
     let theme = ui.global::<Theme>();
     theme.set_accent_index(1);
@@ -486,5 +570,20 @@ fn main() {
         theme.set_wallpaper(1);
         ui.global::<kalango_os::Shell>().set_wallpaper(img);
         save(&window, &out.join("login_papel_de_parede.png"));
+    }
+
+    // Balões das notificações: outra janela (no sistema, a camada do
+    // servidor de notificações), com as mesmas notificações da lista.
+    {
+        use kalango_os::{NotificationPopupView, Notifications};
+        let items = ui.global::<Notifications>().get_items();
+        ui.hide().expect("esconder UI");
+        let popup = NotificationPopupView::new().expect("criar balões");
+        popup.global::<Notifications>().set_items(items);
+        window.set_size(PhysicalSize::new((380.0 * SCALE) as u32, (600.0 * SCALE) as u32));
+        popup.show().expect("mostrar balões");
+        let h = popup.get_content_height();
+        window.set_size(PhysicalSize::new((380.0 * SCALE) as u32, (h * SCALE).ceil() as u32));
+        save(&window, &out.join("notificacoes_baloes.png"));
     }
 }

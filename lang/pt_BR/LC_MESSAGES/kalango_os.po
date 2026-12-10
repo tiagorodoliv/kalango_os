@@ -1854,3 +1854,45 @@ msgstr "Escolher arquivo..."
 
 msgid "Choose a window for this side"
 msgstr "Escolha uma janela para este lado"
+
+msgid "Notifications"
+msgstr "Notificações"
+
+msgid "No notifications"
+msgstr "Nenhuma notificação"
+
+msgid "Do not disturb"
+msgstr "Não perturbe"
+
+msgid "Only critical notifications appear on the screen"
+msgstr "Só notificações críticas aparecem na tela"
+
+msgid "Notifications appear in the corner of the screen"
+msgstr "As notificações aparecem no canto da tela"
+
+msgid "Every notification also stays in the list next to the calendar: click the clock on the bar to see it. Full-screen apps, like games and videos, are not interrupted."
+msgstr "Toda notificação também fica na lista ao lado do calendário: clique no relógio da barra para ver. Apps em tela cheia, como jogos e vídeos, não são interrompidos."
+
+msgid "APPS"
+msgstr "APPS"
+
+msgid "No app has sent notifications yet"
+msgstr "Nenhum app mandou notificações ainda"
+
+msgid "Apps show up here after their first notification, so you can choose how each one appears."
+msgstr "Os apps aparecem aqui depois da primeira notificação, para você escolher como cada um aparece."
+
+msgid "Pop-ups and the list"
+msgstr "Balões e a lista"
+
+msgid "Only in the list, no pop-ups"
+msgstr "Só na lista, sem balões"
+
+msgid "Notifications turned off"
+msgstr "Notificações desligadas"
+
+msgid "Pop-ups"
+msgstr "Balões"
+
+msgid "List only"
+msgstr "Só lista"

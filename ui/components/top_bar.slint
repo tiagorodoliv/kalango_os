@@ -156,6 +156,26 @@ export component TopBar inherits Rectangle {
         horizontal-alignment: center;
         vertical-alignment: center;
     }
+    // Ao lado da hora: sino cortado ("Não perturbe") ou um ponto quando há
+    // notificações na lista (que abre com o clique no relógio, como no GNOME).
+    if root.message == "" && (Shell.do-not-disturb || Shell.notification-count > 0): Rectangle {
+        z: 1;
+        x: (parent.width - clock.preferred-width) / 2 - self.width - 8px;
+        width: 14px;
+        height: 14px;
+        if Shell.do-not-disturb: Image {
+            source: Icons.bell-off;
+            colorize: Theme.text-muted;
+            width: 14px;
+            height: 14px;
+        }
+        if !Shell.do-not-disturb: Rectangle {
+            width: 6px;
+            height: 6px;
+            border-radius: 3px;
+            background: Theme.accent;
+        }
+    }
     Rectangle {
         x: (parent.width - self.width) / 2;
         width: clock-text-w;

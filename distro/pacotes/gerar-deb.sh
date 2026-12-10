@@ -82,6 +82,10 @@ cp -p "$INC/usr/share/polkit-1/rules.d/"50-kalango-*.rules "$P/usr/share/polkit-
 # Captura de tela no menu de apps ("Todos os apps"; tecla Print).
 install -D -m 0644 "$INC/usr/share/applications/kalango-captura.desktop" \
 	"$P/usr/share/applications/kalango-captura.desktop"
+# Servidor de notificações aberto pelo D-Bus quando um app notifica antes da
+# área de trabalho (ou depois de o servidor cair).
+install -D -m 0644 "$INC/usr/share/dbus-1/services/org.kalango.Notificacoes.service" \
+	"$P/usr/share/dbus-1/services/org.kalango.Notificacoes.service"
 # Sair/reiniciar sem esperar 90 s pelo portal de documentos do Flatpak.
 install -D -m 0644 "$INC/usr/lib/systemd/user/xdg-document-portal.service.d/50-kalango.conf" \
 	"$P/usr/lib/systemd/user/xdg-document-portal.service.d/50-kalango.conf"

@@ -15,6 +15,8 @@
 //! - [`usb`]: grava logo nos pendrives e avisa na barra enquanto grava;
 //! - [`thunar`]: "Definir como papel de parede" no botão direito do Thunar;
 //! - [`update`]: recarrega a interface depois de uma atualização, sem reiniciar;
+//! - [`notifications`]: servidor de notificações, balões, lista no calendário
+//!   e as escolhas das Configurações;
 //! - [`integrity`]: avisa (e pede o administrador) quando os arquivos da interface
 //!   mudaram fora de uma atualização.
 
@@ -30,6 +32,7 @@ pub mod greeter;
 pub mod integrity;
 pub mod labwc;
 pub mod login_look;
+pub mod notifications;
 pub mod numlock;
 pub mod outputs;
 pub mod session;

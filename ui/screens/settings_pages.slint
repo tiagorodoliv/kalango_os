@@ -13,6 +13,7 @@ import { Shell, Apps } from "../globals.slint";
 import { Device, InfoItem, WifiNetwork, DisplayOutput, DisplayResolution, BtDevice, Power, Accounts, UserAccount, Printers, Printer, PrinterDevice, Updates, UpdateItem } from "../device.slint";
 import { SectionLabel, Toggle, SliderBar, Avatar } from "../components/widgets.slint";
 import { KalangoLogo, KalangoIcon } from "../brand.slint";
+import { Notifications } from "../notifications.slint";
 import { WifiList, ForgetLink } from "../components/wifi_list.slint";
 
 /// Onde o conteúdo das páginas começa (abaixo do título).
@@ -2593,6 +2594,121 @@ export component FirewallPage inherits Rectangle {
                 font-family: Theme.sans;
                 font-size: 13.5px;
                 wrap: word-wrap;
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Notificações
+// ---------------------------------------------------------------------------
+
+/// Configurações → Notificações: "Não perturbe" e, para cada app que já
+/// mandou notificação, balões, só na lista ou desligado
+/// (`src/shell/notifications/mod.rs`).
+export component NotificationsPage inherits Rectangle {
+    Flickable {
+        y: Page.top - 12px;
+        height: parent.height - self.y;
+        content-height: notif-col.preferred-height + 36px;
+        notif-col := VerticalLayout {
+            x: 0;
+            y: 12px;
+            width: min(Page.max-width, parent.width);
+            alignment: start;
+            spacing: 12px;
+
+            Panel {
+                height: 67px;
+                Row {
+                    title: @tr("Do not disturb");
+                    subtitle: Notifications.do-not-disturb
+                        ? @tr("Only critical notifications appear on the screen")
+                        : @tr("Notifications appear in the corner of the screen");
+                    divider: false;
+                    Toggle {
+                        x: parent.width - self.width - 20px;
+                        checked <=> Notifications.do-not-disturb;
+                        toggled(on) => { Notifications.set-do-not-disturb(on); }
+                    }
+                }
+            }
+            Text {
+                text: @tr("Every notification also stays in the list next to the calendar: click the clock on the bar to see it. Full-screen apps, like games and videos, are not interrupted.");
+                color: Theme.text-muted;
+                font-family: Theme.sans;
+                font-size: 13px;
+                wrap: word-wrap;
+            }
+
+            SectionLabel { text: @tr("APPS"); }
+            if Notifications.apps.length == 0: EmptyNotice {
+                icon: Icons.bell;
+                title: @tr("No app has sent notifications yet");
+                text: @tr("Apps show up here after their first notification, so you can choose how each one appears.");
+            }
+            if Notifications.apps.length > 0: Panel {
+                height: Notifications.apps.length * 64px;
+                VerticalLayout {
+                    for app[i] in Notifications.apps: Rectangle {
+                        height: 64px;
+                        if i > 0: Rectangle {
+                            y: 0;
+                            height: 1px;
+                            background: Theme.border;
+                        }
+                        HorizontalLayout {
+                            padding-left: 20px;
+                            padding-right: 20px;
+                            spacing: 14px;
+                            Rectangle {
+                                width: 30px;
+                                if app.has-icon: Image {
+                                    source: app.icon;
+                                    width: 30px;
+                                    height: 30px;
+                                    image-fit: contain;
+                                }
+                                if !app.has-icon: Image {
+                                    source: Icons.bell;
+                                    colorize: Theme.text-muted;
+                                    width: 20px;
+                                    height: 20px;
+                                }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: 3px;
+                                horizontal-stretch: 1;
+                                Text {
+                                    text: app.name;
+                                    color: Theme.text;
+                                    font-family: Theme.sans;
+                                    font-size: 14.5px;
+                                    font-weight: 600;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    text: app.mode == 0 ? @tr("Pop-ups and the list")
+                                        : app.mode == 1 ? @tr("Only in the list, no pop-ups")
+                                        : @tr("Notifications turned off");
+                                    color: Theme.text-muted;
+                                    font-family: Theme.sans;
+                                    font-size: 13px;
+                                    overflow: elide;
+                                }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                Segmented {
+                                    options: [@tr("Pop-ups"), @tr("List only"), @tr("Off")];
+                                    selected: app.mode;
+                                    chosen(m) => { Notifications.set-app-mode(app.key, m); }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

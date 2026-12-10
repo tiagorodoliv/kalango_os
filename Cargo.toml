@@ -35,9 +35,18 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 # As mesmas versões que o winit já usa: não entra código novo além do protocolo.
 [target.'cfg(target_os = "linux")'.dependencies]
 wayland-client = "0.31"
-wayland-protocols = { version = "0.32", features = ["client", "staging"] }
+# "unstable": o cursor-shape-v1 (ponteiro em cima dos balões das notificações)
+# depende do tablet-v2; o winit já liga essa feature, não entra código novo.
+wayland-protocols = { version = "0.32", features = ["client", "staging", "unstable"] }
 # Janelas abertas (wlr-foreign-toplevel): dock e Alt+Tab (src/shell/toplevels.rs).
 wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+# Servidor de notificações (org.freedesktop.Notifications, src/shell/notifications/).
+# A mesma versão que o backend winit do Slint já traz; "blocking-api" só liga
+# código nas macros dele.
+zbus = { version = "5", default-features = false, features = ["async-io", "blocking-api"] }
+# Esperar o socket do Wayland sem girar à toa (balões das notificações).
+# A mesma versão que o Wayland e o zbus já trazem, com o "event" deles.
+rustix = { version = "1", default-features = false, features = ["std", "event"] }
 
 [dev-dependencies]
 # Só para examples/snapshot.rs (gera PNG das telas para comparar com o layout).
