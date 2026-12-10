@@ -24,6 +24,7 @@ pub mod capture;
 pub mod desktop_icons;
 pub mod dock;
 pub mod firewall;
+#[cfg(target_os = "linux")]
 pub mod osd;
 pub mod greeter;
 pub mod integrity;
@@ -32,6 +33,7 @@ pub mod login_look;
 pub mod numlock;
 pub mod outputs;
 pub mod session;
+#[cfg(target_os = "linux")]
 pub mod snap_assist;
 #[cfg(target_os = "linux")]
 pub mod switcher;

@@ -215,15 +215,21 @@ pub fn start() {
                 eprintln!("kalango-shell: firewall: porta {k} ({name}) aberta e bloqueada; perguntando");
                 if ask(l.port, l.proto, &escape(&name)) {
                     let ok = firewall::helper(&["permitir", &k, &name]);
-                    let (en, pt) = (
-                        format!("Port {k} allowed in the firewall"),
-                        format!("Porta {k} liberada no firewall"),
-                    );
-                    crate::shell::capture::notify(if ok {
-                        tr(&en, &pt)
-                    } else {
-                        tr("The firewall was not changed", "O firewall não foi alterado")
-                    });
+                    // O aviso da barra é do módulo de captura, que só existe no Linux.
+                    #[cfg(target_os = "linux")]
+                    {
+                        let (en, pt) = (
+                            format!("Port {k} allowed in the firewall"),
+                            format!("Porta {k} liberada no firewall"),
+                        );
+                        crate::shell::capture::notify(if ok {
+                            tr(&en, &pt)
+                        } else {
+                            tr("The firewall was not changed", "O firewall não foi alterado")
+                        });
+                    }
+                    #[cfg(not(target_os = "linux"))]
+                    let _ = ok;
                 } else {
                     remember_blocked(&k);
                 }
