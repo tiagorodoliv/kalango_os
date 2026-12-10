@@ -257,6 +257,11 @@ Comentários, docs e commits seguem as preferências globais do Tiago (pt-BR, Co
   único conffile). Log no journal: "Failed to create settings proxy ... portal.desktop.gnome: Timeout". **Ler o
   journal do host daqui:** `flatpak override --filesystem=/var/log/journal:ro` (feito) + `journalctl` do host pelo
   loader com `--library-path .../x86_64-linux-gnu:.../x86_64-linux-gnu/systemd -D /var/log/journal/<id>`.
+- **Fone atrás sem som (2026-12-09, 0.1.1-32):** a tela de login (`_greetd`) subia PipeWire/WirePlumber junto com a
+  sessão no boot; se abrisse a placa primeiro, o ACP da sessão não achava a saída e a placa ficava só com `off`,
+  `input:analog-stereo` e `pro-audio` (som ia para a HDMI). Drop-ins `usr/lib/systemd/user/{pipewire,pipewire-pulse}
+  .{socket,service}.d`, `wireplumber.service.d` e `filter-chain.service.d` com `ConditionUser=!_greetd` (ISO e pacote).
+  Diagnóstico: `wpctl status` sem o "Sink" analógico + `pw-cli enum-params <card> EnumProfile`.
 - **Notificações (2026-12-09), como no GNOME/macOS:** servidor próprio de `org.freedesktop.Notifications`
   (`kalango-shell --notificacoes`, `src/shell/notifications/`; zbus bloqueante + interface privada
   `org.kalango.Notificacoes` Fechar/Limpar/Acionar no mesmo nome). A área de trabalho o abre ao entrar e

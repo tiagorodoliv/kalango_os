@@ -86,6 +86,13 @@ install -D -m 0644 "$INC/usr/share/applications/kalango-captura.desktop" \
 # área de trabalho (ou depois de o servidor cair).
 install -D -m 0644 "$INC/usr/share/dbus-1/services/org.kalango.Notificacoes.service" \
 	"$P/usr/share/dbus-1/services/org.kalango.Notificacoes.service"
+# Sem áudio na tela de login: o PipeWire do _greetd tomava a placa de som da
+# sessão no boot (saída analógica sumia).
+for u in pipewire.socket pipewire.service pipewire-pulse.socket pipewire-pulse.service \
+	wireplumber.service filter-chain.service; do
+	install -D -m 0644 "$INC/usr/lib/systemd/user/$u.d/50-kalango-sem-som-no-login.conf" \
+		"$P/usr/lib/systemd/user/$u.d/50-kalango-sem-som-no-login.conf"
+done
 # Sair/reiniciar sem esperar 90 s pelo portal de documentos do Flatpak.
 install -D -m 0644 "$INC/usr/lib/systemd/user/xdg-document-portal.service.d/50-kalango.conf" \
 	"$P/usr/lib/systemd/user/xdg-document-portal.service.d/50-kalango.conf"

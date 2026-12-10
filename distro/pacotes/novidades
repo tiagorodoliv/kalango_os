@@ -3,10 +3,6 @@
 # de instalar. Uma linha curta por novidade, embaixo de [pt] e de [en]
 # (cada marcador sozinho na linha).
 [pt]
-Notificações do KalangOS: balões no canto da tela e lista ao lado do calendário, com Não perturbe
-Configurações → Notificações: escolha, por app, balões, só a lista ou nada
-A tela de login já abre com o Num Lock ligado, se ele estava ligado na sua sessão
+O fone na saída de trás volta a funcionar: a tela de login não toma mais a placa de som da sessão
 [en]
-KalangOS notifications: banners in the screen corner and a list next to the calendar, with Do Not Disturb
-Settings → Notifications: choose banners, list only or nothing for each app
-The login screen opens with Num Lock on if it was on in your session
+Headphones on the rear jack work again: the login screen no longer takes the session's sound card
