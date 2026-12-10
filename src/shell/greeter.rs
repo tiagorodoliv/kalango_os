@@ -20,7 +20,7 @@ use crate::shell::{login_look, wallpaper};
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::os::unix::net::UnixStream;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use std::rc::Rc;
 
@@ -375,14 +375,46 @@ fn apply_look(ui: &AppWindow, base: &Prefs, login: &str) {
     ui.global::<Shell>().set_wallpaper(image);
 }
 
-/// Liga/desliga o Num Lock da tela de login: troca na cópia do rc.xml do
-/// greeter (`$KALANGO_GREETER_CONF`) e pede ao labwc para reler.
+/// Opção do `kalango-greeter` antes de abrir o labwc:
+/// `kalango-shell --greeter-numlock=<cópia da config>`.
+pub const NUMLOCK_ARG: &str = "--greeter-numlock=";
+
+/// Pasta da cópia da config pedida por [`NUMLOCK_ARG`], se for o caso.
+pub fn numlock_dir_from_args(mut args: impl Iterator<Item = String>) -> Option<PathBuf> {
+    args.find_map(|a| a.strip_prefix(NUMLOCK_ARG).filter(|d| !d.is_empty()).map(PathBuf::from))
+}
+
+/// Põe na cópia da config do greeter o Num Lock da conta que a tela de login
+/// mostra primeiro (o último estado que ela publicou).
+///
+/// Roda **antes** de o labwc do greeter abrir: o labwc 0.8 só aplica o
+/// `<numlock>` quando um teclado aparece (`new_keyboard`); o `--reconfigure`
+/// não mexe nos teclados já ligados, e por isso a tela de login abria sempre
+/// com o Num Lock desligado (a cópia é refeita a cada boot).
+pub fn prepare_numlock(conf_dir: &Path) {
+    let Ok(passwd) = std::fs::read_to_string("/etc/passwd") else { return };
+    let Some(person) = crate::settings::users::people(&passwd).into_iter().next() else { return };
+    let on = login_look::read_extra(&person.login, "teclado", person.uid).and_then(|t| crate::shell::numlock::parse(&t));
+    if let Some(on) = on {
+        write_numlock(conf_dir, on);
+    }
+}
+
+/// Troca o `<numlock>` no `rc.xml` de `conf_dir`. Devolve se o arquivo mudou.
+fn write_numlock(conf_dir: &Path, on: bool) -> bool {
+    let rc = conf_dir.join("rc.xml");
+    let Ok(xml) = std::fs::read_to_string(&rc) else { return false };
+    let Some(new) = crate::shell::labwc::set_numlock_xml(&xml, on) else { return false };
+    new != xml && std::fs::write(&rc, new).is_ok()
+}
+
+/// Num Lock da conta escolhida na tela de login (troca de conta com o greeter
+/// aberto): grava na cópia do rc.xml (`$KALANGO_GREETER_CONF`) e pede ao
+/// labwc para reler. Só vale para teclado ligado depois (ver
+/// [`prepare_numlock`]); o da conta padrão já vem certo desde o início.
 fn set_numlock(on: bool) {
     let Some(dir) = std::env::var_os("KALANGO_GREETER_CONF") else { return };
-    let rc = Path::new(&dir).join("rc.xml");
-    let Ok(xml) = std::fs::read_to_string(&rc) else { return };
-    let Some(new) = crate::shell::labwc::set_numlock_xml(&xml, on) else { return };
-    if new != xml && std::fs::write(&rc, new).is_ok() {
+    if write_numlock(Path::new(&dir), on) {
         let _ = std::process::Command::new("labwc").arg("--reconfigure").status();
     }
 }
@@ -582,6 +614,26 @@ mod tests {
         let sock = fake_greetd(&dir);
         assert_eq!(login(&sock, "user", "errada", &["x"]), Err(LoginError::Denied));
         assert_eq!(login(&sock, "user", "certa", &["x"]), Ok(()));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn num_lock_na_copia_antes_do_labwc() {
+        let args = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>().into_iter();
+        assert_eq!(
+            numlock_dir_from_args(args(&["kalango-shell", "--greeter-numlock=/run/x"])),
+            Some(PathBuf::from("/run/x"))
+        );
+        assert_eq!(numlock_dir_from_args(args(&["kalango-shell", "--greeter-numlock="])), None);
+        assert_eq!(numlock_dir_from_args(args(&["kalango-shell", "--greeter"])), None);
+
+        let dir = std::env::temp_dir().join(format!("kalango-greeter-numlock-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("rc.xml"), "<labwc_config>\n  <keyboard>\n  </keyboard>\n</labwc_config>\n").unwrap();
+        assert!(write_numlock(&dir, true));
+        assert!(std::fs::read_to_string(dir.join("rc.xml")).unwrap().contains("<numlock>on</numlock>"));
+        // Igual: não regrava.
+        assert!(!write_numlock(&dir, true));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

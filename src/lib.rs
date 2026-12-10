@@ -291,6 +291,12 @@ pub fn run() -> Result<(), slint::PlatformError> {
         }
         return Ok(());
     }
+    // Tela de login: Num Lock da conta padrão na config do greeter, antes de
+    // o labwc dele abrir (src/shell/greeter.rs).
+    if let Some(dir) = shell::greeter::numlock_dir_from_args(std::env::args()) {
+        shell::greeter::prepare_numlock(&dir);
+        return Ok(());
+    }
     // Aviso flutuante das teclas de volume/brilho: sem janela do winit
     // (camada do Wayland desenhada pelo renderer de software; src/shell/osd.rs).
     #[cfg(target_os = "linux")]
