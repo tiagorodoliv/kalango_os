@@ -377,12 +377,12 @@ Comentários, docs e commits seguem as preferências globais do Tiago (pt-BR, Co
 - **Captura de tela sem grim:** `src` de um capturador wlr-screencopy mínimo no scratchpad da sessão de
   2026-11-17 (wayland-client + png do projeto); compilar de novo se precisar.
 - **Compilar nesta máquina KalangOS (desktop X79 do Tiago, RX 570, 2560×1080, só cabo; formatada em 2026-12-04, kernel
-  HWE):** o VS Code agora é o **Flatpak** (`com.visualstudio.code`): o Claude roda dentro do sandbox (SDK Freedesktop,
-  glibc 2.44) e não pode usar `flatpak-spawn --host`. Rust em `~/.cargo` (rustup, sem mexer no PATH).
-  `. ~/.local/kalango-build/env.sh; cargo build --profile vm` → `target/trixie/vm/kalango_os`, que roda no KalangOS:
-  o `env.sh` liga o `cc-trixie`, que linka com `--sysroot=/run/host` (o `/usr` do host, glibc 2.41, exposto pelo
-  Flatpak) e o `libfontconfig.so` do host. Sem o `env.sh` (`. ~/.cargo/env`) compila para o próprio sandbox
-  (`cargo test`, snapshot). Instalar em `/usr/local/bin` precisa de root: fica com o Tiago. VPN `kalango-vpn`
+  HWE):** desde 2026-12-17 o VS Code é o `.deb` (fora do Flatpak): `. ~/.cargo/env; cargo build --profile vm` →
+  `target/vm/kalango_os`, que roda direto (glibc 2.41 do próprio sistema). Dependências instaladas com
+  `apt install -t trixie-backports pkg-config lib{fontconfig,freetype,xkbcommon,wayland,udev,input,gbm,drm,seat}-dev`
+  (o `libgbm1` desta máquina é do backports e o `hwe.pref` não está em `/etc/apt/preferences.d`). O
+  `~/.local/kalango-build/env.sh` e o `cc-trixie` eram do sandbox do Flatpak e não são mais necessários.
+  Instalar em `/usr/local/bin` precisa de root: fica com o Tiago. VPN `kalango-vpn`
   (10.8.0.7, `~/kalango-vpn.conf`); servidor `ssh root@10.8.0.1`. O `CLAUDE.local.md` se perdeu na formatação.
   Teste `launcher::apps::programas_dos_fixados` falha onde não há `htop`.
   **Ver um app GTK do sistema sem tela** (tema do Thunar, 2026-12-04): labwc do host com `WLR_BACKENDS=headless`,
