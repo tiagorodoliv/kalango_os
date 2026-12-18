@@ -1,9 +1,3 @@
-# Botão "Sponsor" do repositório. Descomente as plataformas que forem usadas.
+# Botão "Sponsor" do repositório (GitHub Sponsors; o Pix saiu em 2026-12-17).
 # Doc: https://docs.github.com/pt/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/displaying-a-sponsor-button-in-your-repository
-#
-# github: [tiagorodoliv]
-# open_collective: kalango-os
-# liberapay: kalango-os
-# ko_fi: kalango-os
-# PIX (QR Code e copia e cola) na página de doação do site.
-custom: ["https://kalangos.org/#donate"]
+github: [tiagorodoliv]
