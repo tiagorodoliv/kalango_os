@@ -13,8 +13,9 @@ publicada lá aparece em **Configurações → Atualizações** como as do Debia
    pacotes assinados por outra chave).
 2. DNS: registro `A` de `kalangos.org` para o VPS (feito). Até 2026-11-17 o
    endereço era `kalangos.easysmartcontroll.com/apt`; ele continua servindo os
-   mesmos arquivos (no VPS, `/www/wwwroot/kalangos.org/apt` é um link para
-   `/www/wwwroot/kalangos.easysmartcontroll.com/apt`) e o postinst do
+   mesmos arquivos (no VPS, desde 2026-12-17 os arquivos ficam em
+   `/www/wwwroot/kalangos.org/apt` e `/www/wwwroot/kalangos.easysmartcontroll.com/apt`
+   é um link para eles) e o postinst do
    `kalango-shell` passa os sistemas antigos para o endereço novo.
 3. No VPS (aaPanel, acesso por SSH): nginx com `distro/repo/nginx-kalangos.conf`
    + certificado do certbot por webroot (feito em 2026-11-15).
@@ -29,7 +30,7 @@ distro/build.sh --so-shell              # compila e gera distro/out/kalango-shel
 #    máquina: o envio usa --delete). KALANGO_REPO = pasta da chave, se não for
 #    a padrão (no desktop do Tiago: ~/Documents/.local/share/kalango-repo)
 RSYNC_RSH="ssh -i ~/.ssh/SUA_CHAVE" \
-KALANGO_REPO_DESTINO=root@SEU_VPS:/www/wwwroot/kalangos.easysmartcontroll.com/apt \
+KALANGO_REPO_DESTINO=root@SEU_VPS:/www/wwwroot/kalangos.org/apt \
     distro/repo/publicar.sh distro/out/kalango-shell_*.deb
 ```
 

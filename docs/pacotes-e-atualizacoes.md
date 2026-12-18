@@ -64,7 +64,7 @@ flowchart TB
 ## O repositório apt
 
 - Endereço: `https://kalangos.org/apt` (o antigo `kalangos.easysmartcontroll.com/apt`
-  serve os mesmos arquivos).
+  serve os mesmos arquivos por um link no servidor).
 - Chave: `0B89DC19D08F8A6B` (ed25519, vale até 2036). A pública vai na ISO em
   `/usr/share/keyrings/kalango-archive-keyring.gpg`.
 - **A chave privada fica só no computador do mantenedor.** Perder a chave

@@ -566,8 +566,10 @@ Comentários, docs e commits seguem as preferências globais do Tiago (pt-BR, Co
   `usr/share/keyrings/kalango-archive-keyring.gpg`). **A chave privada fica só na máquina do Tiago**
   (`~/.local/share/kalango-repo/gnupg`; no desktop KalangOS do Tiago em `~/Documents/.local/share/kalango-repo`,
   usar `KALANGO_REPO=`); `distro/repo/publicar.sh` traz o pool do servidor, monta/assina e envia por rsync
-  (`KALANGO_REPO_DESTINO`); o VPS só serve estático (`distro/repo/nginx-kalangos.conf`; VPS com aaPanel, acesso em `CLAUDE.local.md`,
-  arquivos em `/www/wwwroot/kalangos.easysmartcontroll.com/apt`, certbot webroot; não mexer nos outros sites).
+  (`KALANGO_REPO_DESTINO`); o VPS só serve estático (`distro/repo/nginx-kalangos.conf`; VPS com aaPanel, acesso pela VPN `ssh root@10.8.0.1`,
+  arquivos em `/www/wwwroot/kalangos.org/apt` desde 2026-12-17; o `kalangos.easysmartcontroll.com/apt` é um link para eles,
+  certbot webroot. Em 2026-12-17 o VPS foi limpo: só sobraram os dois sites do KalangOS; inventário no repositório
+  `~/git/easysmartcontroll`, `servidor/README.md`).
   Publicado `0.1.0-3` em 2026-11-15 (o HP o viu pela internet). Guia: `distro/repo/LEIAME.md`.
   **ISO pública (2026-11-17):** `https://kalangos.org/download/kalango-os-0.1.1.iso` (+ `.sha256`; pasta
   `/www/wwwroot/kalangos.org/download`, que o `publicar.sh` do site não apaga), com o `kalango-shell 0.1.1-5`, o
