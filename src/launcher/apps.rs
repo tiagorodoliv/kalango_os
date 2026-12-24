@@ -106,6 +106,13 @@ pub fn themed_icon_names(id: &str) -> &'static [&'static str] {
             &["io.github.celluloid_player.Celluloid", "celluloid", "multimedia-video-player"]
         }
         "music" => &["org.xfce.parole", "parole", "multimedia-video-player"],
+        "musica" if crate::shell::session::find_in_path("lollypop").is_some() => {
+            &["org.gnome.Lollypop", "lollypop", "multimedia-audio-player"]
+        }
+        "musica" if crate::shell::session::find_in_path("rhythmbox").is_some() => {
+            &["org.gnome.Rhythmbox3", "rhythmbox", "multimedia-audio-player"]
+        }
+        "musica" => &["folder-music"],
         "documents" => &["folder-documents"],
         "calendar" => &["org.gnome.Calendar", "office-calendar"],
         "monitor" => &["org.gnome.SystemMonitor", "utilities-system-monitor", "htop"],

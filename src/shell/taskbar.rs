@@ -34,7 +34,7 @@ use crate::{AppEntry, AppWindow, Apps, DockMenu, DockMenuWindow, Shell, Theme};
 pub use crate::launcher::apps::WINDOW_PREFIX;
 
 /// `app_id` das janelas de cada app do catálogo (sem diferenciar maiúsculas).
-const CATALOG: [(&str, &[&str]); 10] = [
+const CATALOG: [(&str, &[&str]); 11] = [
     ("files", &["thunar", "org.xfce.thunar"]),
     // O terminal da dock é o `kalango-terminal`: Ptyxis (app_id
     // org.gnome.Ptyxis) e, sem ele, o foot.
@@ -44,6 +44,7 @@ const CATALOG: [(&str, &[&str]); 10] = [
     ("store", &["org.gnome.software", "gnome-software"]),
     ("images", &["org.gnome.shotwell", "shotwell", "org.xfce.ristretto", "ristretto"]),
     ("music", &["io.github.celluloid_player.celluloid", "celluloid", "org.xfce.parole", "parole"]),
+    ("musica", &["org.gnome.lollypop", "lollypop", "org.gnome.rhythmbox3", "rhythmbox"]),
     ("calendar", &["org.gnome.calendar", "gnome-calendar"]),
     ("settings", &["kalango-settings"]),
     ("monitor", &["org.gnome.systemmonitor", "gnome-system-monitor"]),

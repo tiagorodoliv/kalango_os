@@ -4124,9 +4124,9 @@ export component TaskbarPage inherits Rectangle {
                     font-size: 12.5px;
                 }
             }
-            // Grade 6×2 dos apps fixados; Configurações fica sempre na dock.
+            // Grade dos apps fixados (6 por linha); Configurações fica sempre na dock.
             Rectangle {
-                height: 2 * 44px + 8px;
+                height: ceil(Apps.pinned.length / 6) * (44px + 8px) - 8px;
                 for app[i] in Apps.pinned: Rectangle {
                     property <bool> fixed: app.id == "settings";
                     property <bool> on: self.fixed || Shell.dock-has(Theme.dock-apps, app.id);

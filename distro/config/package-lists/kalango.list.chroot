@@ -52,6 +52,9 @@ parole
 # básico) e Vídeos (player do mpv). O Ristretto continua para abrir uma foto.
 shotwell
 celluloid
+# Música: biblioteca da pasta Música por artista, álbum e gênero (o Celluloid
+# toca um arquivo solto, mas não organiza nada).
+lollypop
 xdg-user-dirs
 
 # Agente do polkit: a janela que pede a senha do administrador (Loja,

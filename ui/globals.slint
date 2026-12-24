@@ -57,7 +57,7 @@ export struct IconPreview {
 }
 
 export global Apps {
-    /// Os 12 apps fixados do launcher (grade 6×2), na ordem do layout.
+    /// Os 13 apps fixados do launcher (grade de 6 por linha), na ordem do layout.
     /// Na sessão real, o Rust troca os ícones de traço pelos do tema de ícones
     /// (`tint` transparente = ícone colorido próprio).
     in-out property <[AppEntry]> pinned: [
@@ -72,6 +72,8 @@ export global Apps {
         // os ids.
         { id: "images", name: @tr("Photos"), icon: Icons.image, tint: #f28b95 },
         { id: "music", name: @tr("Videos"), icon: Icons.video, tint: #5fd38d },
+        // Música (Lollypop): biblioteca da pasta Música por artista e álbum.
+        { id: "musica", name: @tr("Music"), icon: Icons.music, tint: #a78bfa },
         { id: "documents", name: @tr("Documents"), icon: Icons.file-text, tint: #7ea6f7 },
         { id: "calendar", name: @tr("Calendar"), icon: Icons.calendar, tint: #e8b04b },
         { id: "monitor", name: "Monitor", icon: Icons.activity, tint: #3dd6f5 },

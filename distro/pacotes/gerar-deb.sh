@@ -127,6 +127,11 @@ install -D -m 0644 "$INC/etc/xdg/xdg-desktop-portal/labwc-portals.conf" \
 # assets/plymouth/gerar.py). O postinst a escolhe no lugar da do Debian.
 mkdir -p "$P/usr/share/plymouth/themes/kalango"
 cp -p "$INC/usr/share/plymouth/themes/kalango/"* "$P/usr/share/plymouth/themes/kalango/"
+# Arquivos de áudio no app Música (linhas audio/* do mimeapps.list da ISO): o
+# postinst as acrescenta no /etc/xdg/mimeapps.list de quem instalou por uma
+# ISO antiga (que só tinha vídeo e abria MP3 num player de vídeo).
+install -d "$P/usr/share/kalango"
+grep '^audio/' "$INC/etc/xdg/mimeapps.list" >"$P/usr/share/kalango/mimeapps-audio.list"
 # Sem escrita para grupo/outros (as cópias do repositório vêm com 775/664).
 chmod -R go-w "$P"
 
@@ -139,7 +144,7 @@ Maintainer: KalangOS <repo@kalangos.org>
 Section: x11
 Priority: optional
 Depends: labwc, libc6, foot, zsh, zsh-autosuggestions, zsh-syntax-highlighting, fonts-droid-fallback, grim, wf-recorder, wl-clipboard, ufw, playerctl, brightnessctl, wtype, ptyxis, accountsservice, libglib2.0-bin, systemd-timesyncd | time-daemon, kalango-papeis-de-parede
-Recommends: sound-theme-freedesktop, steam-devices, shotwell, celluloid
+Recommends: sound-theme-freedesktop, steam-devices, shotwell, celluloid, lollypop
 Installed-Size: $(du -sk "$P/usr" | cut -f1)
 Homepage: https://github.com/tiagorodoliv/kalango_os
 Description: Interface do KalangOS (barra, dock, menu e Configurações)
@@ -176,6 +181,16 @@ if [ "$1" = configure ]; then
 			[ -d /etc/X11 ] && echo /usr/sbin/greetd >/etc/X11/default-display-manager
 			;;
 		esac
+	fi
+
+	# Arquivos de áudio no app Música: só no mimeapps.list do KalangOS (1ª
+	# linha nossa) e só se ainda não tem nenhuma linha audio/ (quem escolheu
+	# outro app fica com ele).
+	MIME=/etc/xdg/mimeapps.list
+	if [ -f "$MIME" ] && [ ! -L "$MIME" ] && head -n 1 "$MIME" | grep -q '^# Apps padrão do KalangOS' &&
+		! grep -q '^audio/' "$MIME"; then
+		printf '%s\n' '# Música no Lollypop (biblioteca por artista e álbum); sem ele, Rhythmbox ou Celluloid.' >>"$MIME"
+		cat /usr/share/kalango/mimeapps-audio.list >>"$MIME"
 	fi
 
 	# Senhas de qualquer tamanho e PIN de login/desbloqueio (PAM).

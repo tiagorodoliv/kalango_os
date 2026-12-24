@@ -3,6 +3,8 @@
 # de instalar. Uma linha curta por novidade, embaixo de [pt] e de [en]
 # (cada marcador sozinho na linha).
 [pt]
-Configurações → Mouse e touchpad: velocidade, rolagem natural, tocar para clicar, desligar o touchpad com mouse e mais
+App Música (Lollypop): lê a pasta Música sozinho e organiza por artista, álbum e gênero
+Arquivos de música abrem no app Música em vez do player de vídeo
 [en]
-Settings → Mouse & touchpad: speed, natural scrolling, tap to click, turning the touchpad off with a mouse and more
+Music app (Lollypop): reads your Music folder on its own and sorts it by artist, album and genre
+Music files open in the Music app instead of the video player

@@ -228,6 +228,11 @@ Comentários, docs e commits seguem as preferências globais do Tiago (pt-BR, Co
 - **Fotos e Vídeos (2026-11-19):** fixados "images" = **Fotos** (Shotwell; sem ele, Ristretto) e "music" = **Vídeos**
   (Celluloid; sem ele, Parole); ids antigos mantidos (a dock guarda os ids). Vídeos abrem no Celluloid (`mimeapps.list`).
   O pacote recomenda shotwell e celluloid.
+- **Música (2026-12-23):** fixado novo `musica` = **Lollypop** (sem ele, Rhythmbox; sem os dois, a pasta Música no
+  Thunar): sem `music-uris` lê o `XDG_MUSIC_DIR` e relê ao abrir (`auto-update`), com artistas/álbuns/gêneros. Antes só
+  havia players de vídeo (Celluloid/Parole) e a playlist era montada à mão. `audio/*` no Lollypop pelo
+  `/etc/xdg/mimeapps.list`; o postinst acrescenta essas linhas (`/usr/share/kalango/mimeapps-audio.list`) no de ISO antiga
+  se ele não tiver nenhuma `audio/`. Pacote na ISO e no `Recommends`. São 13 fixados (o 13º, Atualizações, abre a 3ª linha).
 - **Jogos (2026-11-19):** `steam-devices` na ISO e recomendado (sem ele o Steam mostra o controle e o jogo não recebe:
   `/dev/uinput` só do root). Com app em tela cheia em foco, o `swayidle` roda sem tempos (`power::swayidle_args`): o
   controle não conta como atividade para o labwc e a tela apagava no meio do jogo. **Pendente:** o Steam troca o controle

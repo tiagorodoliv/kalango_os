@@ -221,6 +221,12 @@ pub fn command_for(id: &str) -> Option<Vec<String>> {
         // Vídeos (o id "music" é o antigo): Celluloid (mpv), que também toca
         // música; sem ele, o Parole.
         "music" => vec![if find_in_path("celluloid").is_some() { "celluloid" } else { "parole" }.into()],
+        // Música: o Lollypop lê a pasta Música sozinho e agrupa por artista,
+        // álbum e gênero; sem ele, o Rhythmbox; sem os dois, a pasta no Thunar.
+        "musica" => match ["lollypop", "rhythmbox"].into_iter().find(|p| find_in_path(p).is_some()) {
+            Some(player) => vec![player.into()],
+            None => vec!["thunar".into(), music_dir(&home)],
+        },
         // Monitor do Sistema do GNOME (gráficos de CPU, memória, rede e disco);
         // sem ele, o htop no terminal.
         "monitor" => match find_in_path("gnome-system-monitor") {
@@ -267,6 +273,11 @@ fn documents_dir(home: &str) -> String {
 /// Pasta de imagens do usuário (`XDG_PICTURES_DIR`).
 fn pictures_dir(home: &str) -> String {
     xdg_dir(home, "XDG_PICTURES_DIR", tr("Pictures", "Imagens"))
+}
+
+/// Pasta de músicas do usuário (`XDG_MUSIC_DIR`).
+fn music_dir(home: &str) -> String {
+    xdg_dir(home, "XDG_MUSIC_DIR", tr("Music", "Música"))
 }
 
 /// Lê uma pasta de `~/.config/user-dirs.dirs`; se não houver, usa `home/padrão`.
@@ -664,6 +675,7 @@ mod tests {
         assert_eq!(command_for("lock").unwrap(), ["kalango-bloquear"]);
         let videos = command_for("music").unwrap();
         assert!(videos == ["celluloid"] || videos == ["parole"]);
+        assert!(["lollypop", "rhythmbox", "thunar"].contains(&command_for("musica").unwrap()[0].as_str()));
         assert!(["shotwell", "ristretto"].contains(&command_for("images").unwrap()[0].as_str()));
     }
 
