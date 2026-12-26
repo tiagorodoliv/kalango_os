@@ -1,7 +1,10 @@
 // Ícones da área de trabalho (como os do Ubuntu e do Windows): a Lixeira e o
 // que está na pasta Desktop, em grade a partir do canto de cima. Um clique
 // seleciona, dois abrem, arrastar muda de lugar (fica guardado) e o botão
-// direito abre o menu do ícone. Os dados e as ações vêm do Rust
+// direito abre o menu do ícone. Arrastar sobre uma pasta (ou a Lixeira) a
+// acende e soltar põe o item dentro dela; parado sobre a pasta, ela abre num
+// painel com o que tem dentro, e parado sobre uma subpasta do painel, entra
+// nela (como as pastas "de mola" do macOS), até soltar. Os dados e as ações vêm do Rust
 // (src/shell/desktop_icons.rs).
 //
 // Só os quadrados dos ícones recebem cliques: o resto da tela continua com o
@@ -43,6 +46,36 @@ export global DesktopIcons {
     callback action(string, string);
     /// Soltou o ícone arrastado no lugar (coluna, linha) da grade.
     callback move-to(string, int, int);
+    /// Pasta (ou "trash") acesa embaixo do mouse durante o arraste; "up" =
+    /// o botão de voltar do painel.
+    in-out property <string> drop-target;
+    /// Ícone e nome do que está sendo arrastado (desenhados por cima de tudo).
+    in-out property <image> drag-image;
+    in-out property <string> drag-name;
+    /// O alvo do arraste mudou (o Rust conta o tempo parado para abrir a pasta).
+    callback hover(string);
+    /// Soltou o item (caminho) dentro da pasta (caminho) ou na Lixeira ("trash").
+    callback drop-into(string, string);
+    /// O arraste acabou (fecha o painel da pasta).
+    callback drag-ended();
+    /// Painel da pasta aberta durante o arraste: onde fica, a pasta, o nome
+    /// e o que tem dentro (pastas primeiro).
+    in property <bool> stack-open;
+    in property <length> stack-x;
+    in property <length> stack-y;
+    in property <string> stack-path;
+    in property <string> stack-title;
+    in property <bool> stack-can-go-up;
+    in property <[DesktopIcon]> stack-items;
+}
+
+/// Colunas e tamanho dos itens do painel da pasta.
+global Stack {
+    out property <int> cols: 5;
+    out property <length> cell-w: 84px;
+    out property <length> cell-h: 92px;
+    out property <length> pad: 12px;
+    out property <length> header: 44px;
 }
 
 component IconMenuItem inherits Rectangle {
@@ -72,21 +105,70 @@ export component DesktopIconsLayer inherits Rectangle {
     property <string> menu-kind;
     property <length> menu-x;
     property <length> menu-y;
+    /// Ponteiro durante o arraste (na camada inteira).
+    property <length> pointer-x;
+    property <length> pointer-y;
+    /// Painel da pasta: tamanho e lugar (sem sair da tela).
+    property <length> stack-w: Stack.cols * Stack.cell-w + 2 * Stack.pad;
+    property <length> stack-h: Stack.header + max(1, ceil(DesktopIcons.stack-items.length / Stack.cols)) * Stack.cell-h + Stack.pad;
+    property <length> stack-left: max(8px, min(DesktopIcons.stack-x, root.width - root.stack-w - 8px));
+    property <length> stack-top: max(8px, min(DesktopIcons.stack-y, root.height - root.stack-h - 8px));
+    property <bool> pointer-in-stack: DesktopIcons.stack-open && DesktopIcons.drag-id != ""
+        && root.pointer-x >= root.stack-left && root.pointer-x < root.stack-left + root.stack-w
+        && root.pointer-y >= root.stack-top && root.pointer-y < root.stack-top + root.stack-h;
+
+    function set-target(id: string) {
+        DesktopIcons.drop-target = id;
+        DesktopIcons.hover(id);
+    }
+
+    /// Soltou o item arrastado: na pasta acesa, no painel (a pasta aberta)
+    /// ou num lugar da grade.
+    function finish-drag(id: string, x: length, y: length) {
+        if (DesktopIcons.drop-target == "up") {
+            // Soltou no "voltar": não faz nada.
+        } else if (DesktopIcons.drop-target != "") {
+            DesktopIcons.drop-into(id, DesktopIcons.drop-target);
+        } else if (root.pointer-in-stack) {
+            DesktopIcons.drop-into(id, DesktopIcons.stack-path);
+        } else {
+            DesktopIcons.move-to(id,
+                max(0, round((x - DesktopIcons.origin-x) / DesktopIcons.cell-w)),
+                max(0, round((y - DesktopIcons.origin-y) / DesktopIcons.cell-h)));
+        }
+        DesktopIcons.drag-id = "";
+        DesktopIcons.drop-target = "";
+        DesktopIcons.drag-ended();
+    }
 
     for icon in DesktopIcons.items: Rectangle {
         property <length> base-x: DesktopIcons.origin-x + icon.col * DesktopIcons.cell-w;
         property <length> base-y: DesktopIcons.origin-y + icon.row * DesktopIcons.cell-h;
         property <bool> dragging: DesktopIcons.drag-id == icon.id;
         property <bool> chosen: DesktopIcons.selected == icon.id;
+        /// Pasta ou Lixeira embaixo do mouse durante o arraste de outro ícone.
+        property <bool> under-drag: DesktopIcons.drag-id != "" && !self.dragging && DesktopIcons.drag-id != "trash"
+            && (icon.kind == "folder" || icon.kind == "trash") && !root.pointer-in-stack
+            && root.pointer-x >= self.base-x && root.pointer-x < self.base-x + self.width
+            && root.pointer-y >= self.base-y && root.pointer-y < self.base-y + self.height;
+        property <bool> lit: DesktopIcons.drop-target == icon.id;
+        changed under-drag => {
+            if (self.under-drag) {
+                root.set-target(icon.id);
+            } else if (DesktopIcons.drop-target == icon.id) {
+                root.set-target("");
+            }
+        }
         x: self.dragging ? DesktopIcons.drag-x : self.base-x;
         y: self.dragging ? DesktopIcons.drag-y : self.base-y;
         width: DesktopIcons.cell-w - 6px;
         height: DesktopIcons.cell-h - 6px;
         border-radius: 10px;
-        opacity: self.dragging ? 0.8 : 1;
-        background: self.chosen ? Theme.accent.with-alpha(0.28) : touch.has-hover ? #ffffff1a : transparent;
-        border-width: self.chosen ? 1px : 0;
-        border-color: Theme.accent.with-alpha(0.6);
+        // Arrastando: quem aparece é a cópia por cima de tudo (no fim da camada).
+        opacity: self.dragging ? 0 : 1;
+        background: self.lit ? Theme.accent.with-alpha(0.42) : self.chosen ? Theme.accent.with-alpha(0.28) : touch.has-hover ? #ffffff1a : transparent;
+        border-width: self.lit ? 2px : self.chosen ? 1px : 0;
+        border-color: self.lit ? Theme.accent : Theme.accent.with-alpha(0.6);
 
         // Sem ícone no tema: o de traço do shell, em branco.
         property <bool> has-icon: icon.icon.width > 0;
@@ -136,20 +218,21 @@ export component DesktopIconsLayer inherits Rectangle {
                     DesktopIcons.drag-id = icon.id;
                     DesktopIcons.drag-x = parent.base-x;
                     DesktopIcons.drag-y = parent.base-y;
+                    DesktopIcons.drag-name = icon.name;
+                    DesktopIcons.drag-image = parent.has-icon ? icon.icon : icon.kind == "trash" ? Icons.trash : icon.kind == "folder" ? Icons.folder : Icons.file;
                 }
                 if (parent.dragging) {
                     // A área de toque anda junto com o ícone: soma só o quanto
                     // o mouse saiu do ponto em que pegou.
                     DesktopIcons.drag-x += self.mouse-x - self.pressed-x;
                     DesktopIcons.drag-y += self.mouse-y - self.pressed-y;
+                    root.pointer-x = DesktopIcons.drag-x + self.pressed-x;
+                    root.pointer-y = DesktopIcons.drag-y + self.pressed-y;
                 }
             }
             pointer-event(ev) => {
                 if (ev.kind == PointerEventKind.up && ev.button == PointerEventButton.left && parent.dragging) {
-                    DesktopIcons.move-to(icon.id,
-                        max(0, round((DesktopIcons.drag-x - DesktopIcons.origin-x) / DesktopIcons.cell-w)),
-                        max(0, round((DesktopIcons.drag-y - DesktopIcons.origin-y) / DesktopIcons.cell-h)));
-                    DesktopIcons.drag-id = "";
+                    root.finish-drag(icon.id, DesktopIcons.drag-x, DesktopIcons.drag-y);
                 }
                 if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.right) {
                     DesktopIcons.selected = icon.id;
@@ -159,6 +242,145 @@ export component DesktopIconsLayer inherits Rectangle {
                     root.menu-y = parent.y + self.mouse-y;
                 }
             }
+        }
+    }
+
+    // Painel da pasta aberta durante o arraste (por cima dos ícones; não
+    // recebe cliques: o ícone arrastado continua com o mouse).
+    if DesktopIcons.stack-open && DesktopIcons.drag-id != "": Rectangle {
+        x: root.stack-left;
+        y: root.stack-top;
+        width: root.stack-w;
+        height: root.stack-h;
+        border-radius: 14px;
+        background: Theme.panel-solid;
+        border-width: root.pointer-in-stack && DesktopIcons.drop-target == "" ? 2px : 1px;
+        border-color: root.pointer-in-stack && DesktopIcons.drop-target == "" ? Theme.accent : Theme.border;
+        drop-shadow-blur: 30px;
+        drop-shadow-color: #000000a0;
+
+        // Voltar à pasta de cima (parado sobre ele).
+        up := Rectangle {
+            property <bool> under-drag: DesktopIcons.stack-can-go-up
+                && root.pointer-x >= root.stack-left + self.x && root.pointer-x < root.stack-left + self.x + self.width
+                && root.pointer-y >= root.stack-top + self.y && root.pointer-y < root.stack-top + self.y + self.height;
+            changed under-drag => {
+                if (self.under-drag) {
+                    root.set-target("up");
+                } else if (DesktopIcons.drop-target == "up") {
+                    root.set-target("");
+                }
+            }
+            x: 8px;
+            y: 6px;
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            visible: DesktopIcons.stack-can-go-up;
+            background: DesktopIcons.drop-target == "up" ? Theme.accent.with-alpha(0.42) : Theme.tile;
+            Image {
+                width: 18px;
+                height: 18px;
+                source: Icons.chevron-left;
+                colorize: Theme.text;
+            }
+        }
+        Text {
+            x: DesktopIcons.stack-can-go-up ? 48px : Stack.pad;
+            y: 6px;
+            width: parent.width - self.x - Stack.pad;
+            height: 32px;
+            text: DesktopIcons.stack-title;
+            color: Theme.text;
+            font-family: Theme.sans;
+            font-size: 14px;
+            font-weight: 600;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if DesktopIcons.stack-items.length == 0: Text {
+            y: Stack.header;
+            width: parent.width;
+            height: Stack.cell-h;
+            text: @tr("Empty folder");
+            color: Theme.text-muted;
+            font-family: Theme.sans;
+            font-size: 13px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        for item[i] in DesktopIcons.stack-items: Rectangle {
+            property <bool> folder: item.kind == "folder";
+            property <bool> under-drag: self.folder && item.id != DesktopIcons.drag-id
+                && root.pointer-x >= root.stack-left + self.x && root.pointer-x < root.stack-left + self.x + self.width
+                && root.pointer-y >= root.stack-top + self.y && root.pointer-y < root.stack-top + self.y + self.height;
+            changed under-drag => {
+                if (self.under-drag) {
+                    root.set-target(item.id);
+                } else if (DesktopIcons.drop-target == item.id) {
+                    root.set-target("");
+                }
+            }
+            property <bool> has-icon: item.icon.width > 0;
+            x: Stack.pad + Math.mod(i, Stack.cols) * Stack.cell-w;
+            y: Stack.header + floor(i / Stack.cols) * Stack.cell-h;
+            width: Stack.cell-w - 4px;
+            height: Stack.cell-h - 4px;
+            border-radius: 10px;
+            opacity: self.folder ? 1 : 0.55;
+            background: DesktopIcons.drop-target == item.id ? Theme.accent.with-alpha(0.42) : transparent;
+            border-width: DesktopIcons.drop-target == item.id ? 2px : 0;
+            border-color: Theme.accent;
+            Image {
+                y: 8px;
+                width: parent.has-icon ? 44px : 34px;
+                height: parent.has-icon ? 44px : 34px;
+                source: parent.has-icon ? item.icon : parent.folder ? Icons.folder : Icons.file;
+                colorize: parent.has-icon ? item.tint : Theme.text;
+                image-fit: contain;
+            }
+            Text {
+                x: 4px;
+                y: 56px;
+                width: parent.width - 8px;
+                height: 30px;
+                text: item.name;
+                color: Theme.text;
+                font-family: Theme.sans;
+                font-size: 11.5px;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+                overflow: elide;
+            }
+        }
+    }
+
+    // O ícone arrastado, por cima dos outros ícones e do painel.
+    if DesktopIcons.drag-id != "": Rectangle {
+        x: DesktopIcons.drag-x;
+        y: DesktopIcons.drag-y;
+        width: DesktopIcons.cell-w - 6px;
+        height: DesktopIcons.cell-h - 6px;
+        opacity: 0.85;
+        Image {
+            y: 8px;
+            width: 52px;
+            height: 52px;
+            source: DesktopIcons.drag-image;
+            image-fit: contain;
+        }
+        Text {
+            x: 5px;
+            y: 64px;
+            width: parent.width - 10px;
+            height: 34px;
+            text: DesktopIcons.drag-name;
+            color: #ffffff;
+            font-family: Theme.sans;
+            font-size: 12.5px;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+            overflow: elide;
         }
     }
 

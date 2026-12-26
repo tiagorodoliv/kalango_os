@@ -13,6 +13,13 @@
 //! padrão (`xdg-open`). Mover para a lixeira pelo `gio trash`; Propriedades
 //! pela janela do Thunar (D-Bus `org.xfce.FileManager`).
 //!
+//! Arrastar um ícone sobre uma pasta (ou a Lixeira) a acende e soltar move o
+//! item para dentro dela ([`drop_into`]). Parado sobre a pasta por
+//! [`SPRING_DELAY`], ela abre num painel com o que tem dentro; parado sobre
+//! uma subpasta do painel, entra nela, e sobre o "voltar", sobe (pastas "de
+//! mola", como no macOS). O arraste é só dentro da janela da área de trabalho:
+//! não chega às janelas do Thunar.
+//!
 //! Ligado/desligado em Configurações → Aparência (`Theme.desktop-icons`).
 
 use std::collections::HashMap;
@@ -30,6 +37,16 @@ use crate::{AppWindow, DesktopIcon, DesktopIcons, Mode, Shell, Theme};
 
 /// Lado (px) das miniaturas de imagens.
 const THUMB: u32 = 96;
+
+/// Tempo parado sobre uma pasta, durante o arraste, até ela abrir.
+const SPRING_DELAY: Duration = Duration::from_millis(800);
+
+/// Itens mostrados no painel da pasta aberta (5 colunas × 4 linhas).
+const STACK_MAX: usize = 20;
+
+/// Largura do painel da pasta (5 colunas de 84 px + margens de 12 px; o
+/// mesmo do `Stack` em `desktop_icons.slint`).
+const STACK_W: f32 = 5.0 * 84.0 + 24.0;
 
 /// Um arquivo da pasta Desktop.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -219,8 +236,215 @@ struct State {
     theme: String,
 }
 
+/// Painel da pasta aberta durante o arraste: a pasta em que abriu (não sobe
+/// acima dela) e a que está mostrando.
+struct StackState {
+    root: PathBuf,
+    path: PathBuf,
+}
+
 thread_local! {
     static STATE: std::cell::RefCell<Option<State>> = const { std::cell::RefCell::new(None) };
+    static STACK: std::cell::RefCell<Option<StackState>> = const { std::cell::RefCell::new(None) };
+    /// Conta o tempo parado sobre o alvo do arraste.
+    static SPRING: Timer = Timer::default();
+}
+
+/// O que acontece ao soltar `src` em `dest_dir`.
+#[derive(Debug, PartialEq, Eq)]
+pub enum DropPlan {
+    /// Nada: a pasta em que já está, ela mesma ou uma pasta de dentro dela.
+    Nothing,
+    /// Já existe um item com esse nome lá.
+    Exists(PathBuf),
+    /// Move para este caminho.
+    Move(PathBuf),
+}
+
+/// Decide o que fazer ao soltar `src` dentro de `dest_dir`.
+pub fn plan_drop(src: &Path, dest_dir: &Path) -> DropPlan {
+    let Some(name) = src.file_name() else { return DropPlan::Nothing };
+    if dest_dir.starts_with(src) || src.parent() == Some(dest_dir) {
+        return DropPlan::Nothing;
+    }
+    let dest = dest_dir.join(name);
+    if dest.symlink_metadata().is_ok() {
+        DropPlan::Exists(dest)
+    } else {
+        DropPlan::Move(dest)
+    }
+}
+
+/// Aviso pelo zenity (numa thread: espera o OK).
+fn warn(text: String) {
+    std::thread::spawn(move || {
+        let _ = Command::new("zenity")
+            .args(["--warning".to_string(), "--no-wrap".to_string(), format!("--text={text}")])
+            .stdin(Stdio::null())
+            .status();
+    });
+}
+
+/// Soltou `id` (caminho) em `target` (pasta ou "trash"): move para dentro.
+/// O mover roda numa thread (para outro disco, como um pendrive, o `gio move`
+/// copia e apaga) e a grade é refeita no fim.
+fn drop_into(ui: &AppWindow, id: &str, target: &str) {
+    if id == "trash" || id == target {
+        return;
+    }
+    let src = PathBuf::from(id);
+    let weak = ui.as_weak();
+    let done = move || {
+        let _ = weak.upgrade_in_event_loop(|ui| refresh(&ui, true));
+    };
+    if target == "trash" {
+        std::thread::spawn(move || {
+            let _ = Command::new("gio").arg("trash").arg(&src).stdin(Stdio::null()).status();
+            done();
+        });
+        return;
+    }
+    let dest = match plan_drop(&src, Path::new(target)) {
+        DropPlan::Nothing => return,
+        DropPlan::Exists(dest) => {
+            let dir = dest.parent().map(|d| d.display().to_string()).unwrap_or_default();
+            let name = dest.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            warn(tr(
+                &format!("There is already an item named “{name}” in {dir}."),
+                &format!("Já existe um item chamado “{name}” em {dir}."),
+            )
+            .to_string());
+            return;
+        }
+        DropPlan::Move(dest) => dest,
+    };
+    // O lugar guardado na grade sai junto (só vale para a pasta Desktop).
+    if src.parent() == Some(desktop_dir().as_path()) {
+        let mut map = load_positions();
+        if map.remove(&key_of(id)).is_some() {
+            save_positions(&map);
+        }
+    }
+    std::thread::spawn(move || {
+        let moved = fs::rename(&src, &dest).is_ok()
+            || Command::new("gio")
+                .arg("move")
+                .arg("-T")
+                .arg("--")
+                .arg(&src)
+                .arg(&dest)
+                .stdin(Stdio::null())
+                .status()
+                .is_ok_and(|s| s.success());
+        if !moved {
+            let name = src.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            warn(tr(&format!("Could not move “{name}”."), &format!("Não foi possível mover “{name}”.")).to_string());
+        }
+        done();
+    });
+}
+
+/// Ícone de um item do painel (sem miniatura das imagens: o painel abre no
+/// meio do arraste e não pode demorar).
+fn stack_icon(e: &Entry) -> (Image, Color) {
+    if e.kind == "image" {
+        (themed("image-x-generic").unwrap_or_default(), Color::from_argb_u8(0, 0, 0, 0))
+    } else {
+        icon_for(e)
+    }
+}
+
+/// Mostra `path` no painel da pasta.
+fn show_stack(ui: &AppWindow, root: PathBuf, path: PathBuf) {
+    let icons = ui.global::<DesktopIcons>();
+    let items: Vec<DesktopIcon> = scan(&path)
+        .into_iter()
+        .take(STACK_MAX)
+        .map(|e| {
+            let (icon, tint) = stack_icon(&e);
+            DesktopIcon {
+                id: e.path.to_string_lossy().into_owned().into(),
+                name: e.name.into(),
+                icon,
+                tint,
+                kind: e.kind.into(),
+                col: 0,
+                row: 0,
+            }
+        })
+        .collect();
+    let title = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    icons.set_stack_items(ModelRc::from(Rc::new(VecModel::from(items))));
+    icons.set_stack_title(title.into());
+    icons.set_stack_path(path.to_string_lossy().into_owned().into());
+    icons.set_stack_can_go_up(path != root);
+    icons.set_stack_open(true);
+    STACK.with_borrow_mut(|s| *s = Some(StackState { root, path }));
+}
+
+/// O ponteiro ficou parado sobre `id` durante o arraste: abre a pasta.
+fn spring(ui: &AppWindow, id: &str) {
+    let icons = ui.global::<DesktopIcons>();
+    if icons.get_drag_id().is_empty() || icons.get_drop_target() != id || id == "trash" {
+        return;
+    }
+    let current = STACK.with_borrow(|s| s.as_ref().map(|s| (s.root.clone(), s.path.clone())));
+    if id == "up" {
+        let Some((root, path)) = current else { return };
+        if let Some(parent) = path.parent().filter(|_| path != root) {
+            show_stack(ui, root, parent.to_path_buf());
+            // Continua subindo enquanto o ponteiro fica no "voltar".
+            arm_spring(ui, "up".into());
+        }
+        return;
+    }
+    let target = PathBuf::from(id);
+    if !target.is_dir() {
+        return;
+    }
+    // Uma pasta do painel: entra nela. O que ficar embaixo do ponteiro só
+    // acende depois que ele se mexer (não vai entrando sozinho).
+    if let Some((root, path)) = &current {
+        if target.parent() == Some(path.as_path()) {
+            show_stack(ui, root.clone(), target);
+            icons.set_drop_target("".into());
+            return;
+        }
+        if *root == target {
+            return;
+        }
+    }
+    // Uma pasta da área de trabalho: o painel abre ao lado dela.
+    let Some(item) = icons.get_items().iter().find(|i| i.id == id) else { return };
+    let (cw, ch) = (icons.get_cell_w(), icons.get_cell_h());
+    let x = icons.get_origin_x() + item.col as f32 * cw;
+    let y = icons.get_origin_y() + item.row as f32 * ch;
+    let width = ui.window().size().width as f32 / ui.window().scale_factor().max(0.1);
+    let x = if x + cw + STACK_W + 8.0 > width { x - STACK_W - 4.0 } else { x + cw };
+    icons.set_stack_x(x);
+    icons.set_stack_y(y);
+    show_stack(ui, target.clone(), target);
+}
+
+/// Começa a contar o tempo parado sobre `id`.
+fn arm_spring(ui: &AppWindow, id: String) {
+    let weak = ui.as_weak();
+    SPRING.with(|t| {
+        t.start(TimerMode::SingleShot, SPRING_DELAY, move || {
+            if let Some(ui) = weak.upgrade() {
+                spring(&ui, &id);
+            }
+        })
+    });
+}
+
+/// Fim do arraste: fecha o painel.
+fn end_drag(ui: &AppWindow) {
+    SPRING.with(|t| t.stop());
+    STACK.with_borrow_mut(|s| *s = None);
+    let icons = ui.global::<DesktopIcons>();
+    icons.set_stack_open(false);
+    icons.set_stack_items(ModelRc::default());
 }
 
 /// Chave guardada de cada ícone (nome do arquivo ou "trash").
@@ -419,6 +643,27 @@ pub fn install(ui: &AppWindow, mode: Mode) -> Option<Timer> {
     icons.on_open(|id| open(&id));
     icons.on_action(|id, what| action(&id, &what));
     let weak = ui.as_weak();
+    icons.on_hover(move |id| {
+        let Some(ui) = weak.upgrade() else { return };
+        if id.is_empty() {
+            SPRING.with(|t| t.stop());
+        } else {
+            arm_spring(&ui, id.into());
+        }
+    });
+    let weak = ui.as_weak();
+    icons.on_drop_into(move |id, target| {
+        if let Some(ui) = weak.upgrade() {
+            drop_into(&ui, &id, &target);
+        }
+    });
+    let weak = ui.as_weak();
+    icons.on_drag_ended(move || {
+        if let Some(ui) = weak.upgrade() {
+            end_drag(&ui);
+        }
+    });
+    let weak = ui.as_weak();
     icons.on_move_to(move |id, col, row| {
         let Some(ui) = weak.upgrade() else { return };
         let mut map = load_positions();
@@ -487,6 +732,25 @@ mod tests {
         assert_eq!(mime_icon(Path::new("a.pdf")), "application-pdf");
         assert_eq!(mime_icon(Path::new("planilha.xlsx")), "x-office-spreadsheet");
         assert_eq!(mime_icon(Path::new("semextensao")), "text-x-generic");
+    }
+
+    #[test]
+    fn soltar_numa_pasta() {
+        let dir = std::env::temp_dir().join(format!("kalango-soltar-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("Pasta/Sub")).unwrap();
+        fs::create_dir_all(dir.join("Outra")).unwrap();
+        fs::write(dir.join("a.txt"), "x").unwrap();
+        fs::write(dir.join("Outra/a.txt"), "y").unwrap();
+        let a = dir.join("a.txt");
+        assert_eq!(plan_drop(&a, &dir.join("Pasta")), DropPlan::Move(dir.join("Pasta/a.txt")));
+        assert_eq!(plan_drop(&a, &dir.join("Outra")), DropPlan::Exists(dir.join("Outra/a.txt")));
+        // A pasta em que já está, ela mesma e uma de dentro dela: nada.
+        assert_eq!(plan_drop(&a, &dir), DropPlan::Nothing);
+        assert_eq!(plan_drop(&dir.join("Pasta"), &dir.join("Pasta")), DropPlan::Nothing);
+        assert_eq!(plan_drop(&dir.join("Pasta"), &dir.join("Pasta/Sub")), DropPlan::Nothing);
+        assert_eq!(plan_drop(&dir.join("Pasta"), &dir.join("Outra")), DropPlan::Move(dir.join("Outra/Pasta")));
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

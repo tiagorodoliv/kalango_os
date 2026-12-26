@@ -1990,3 +1990,6 @@ msgstr "Restaurar o padrão"
 
 msgid "Normal"
 msgstr "Normal"
+
+msgid "Empty folder"
+msgstr "Pasta vazia"

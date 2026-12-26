@@ -190,6 +190,13 @@ Comentários, docs e commits seguem as preferências globais do Tiago (pt-BR, Co
   (`Theme.dock-trash`, conta em `dock.slint`/`dock::geometry`/`DockMenuView`), cheia/vazia pelo `src/shell/trash.rs`,
   menu com "Esvaziar lixeira" (zenity + `gio trash --empty`). Opções `dock-lixeira` e `area-de-trabalho-icones`
   (em `LEGACY` = false: quem atualiza liga na Aparência/Barra de tarefas).
+  **Arrastar para uma pasta (2026-12-25), como no macOS:** sobre uma pasta ou a Lixeira ela acende (`drop-target`) e
+  soltar move para dentro (`drop_into`: `rename`, para outro disco `gio move -T`; nome repetido = aviso do zenity; pasta
+  para dentro dela mesma = nada). Parado 0,8 s (`SPRING_DELAY`, timer no Rust pelo callback `hover`) a pasta abre num
+  painel ao lado (`stack-*`, até 20 itens, sem miniaturas) e parado sobre uma subpasta entra nela, sobre o "voltar" sobe
+  (não acima da pasta em que abriu); soltar no painel = a pasta mostrada. Depois de entrar, o alvo só acende quando o
+  mouse se mexe (não vai entrando sozinho). O arraste é só dentro da área de trabalho (não chega ao Thunar). O ícone
+  arrastado é uma cópia no fim da camada (fica por cima de tudo). Prévias `desktop_arrastar_*.png` do snapshot.
 - **Data e hora (2026-12-04, Configurações → Idioma e região):** `src/settings/datetime.rs` pelo `timedatectl`: hora
   automática (NTP; o pacote depende de `systemd-timesyncd | time-daemon`, que faltava: o desktop X79 em dual boot com
   Windows ficou 3 h atrasado, relógio da placa em hora local), fuso escolhido por busca, hora manual (`set-time`, pede

@@ -3,8 +3,8 @@
 # de instalar. Uma linha curta por novidade, embaixo de [pt] e de [en]
 # (cada marcador sozinho na linha).
 [pt]
-App Música (Lollypop): lê a pasta Música sozinho e organiza por artista, álbum e gênero
-Arquivos de música abrem no app Música em vez do player de vídeo
+Área de trabalho: arrastar um item sobre uma pasta a destaca e soltar move para dentro dela
+Parado sobre a pasta, ela abre e dá para ir entrando nas subpastas até soltar
 [en]
-Music app (Lollypop): reads your Music folder on its own and sorts it by artist, album and genre
-Music files open in the Music app instead of the video player
+Desktop: dragging an item over a folder highlights it and dropping moves the item into it
+Hold still over a folder to open it and keep going into subfolders until you drop

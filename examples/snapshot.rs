@@ -114,6 +114,61 @@ fn main() {
         theme.set_dock_position(0);
     }
 
+    // Ícones da área de trabalho: arrastando um arquivo sobre uma pasta, que
+    // acendeu e abriu no painel (pastas "de mola").
+    {
+        use kalango_os::{DesktopIcon, DesktopIcons, Shell};
+        let icon = |id: &str, name: &str, kind: &str, col: i32, row: i32| DesktopIcon {
+            id: id.into(),
+            name: name.into(),
+            icon: Default::default(),
+            tint: slint::Color::from_argb_u8(0, 0, 0, 0),
+            kind: kind.into(),
+            col,
+            row,
+        };
+        let model = |v: Vec<DesktopIcon>| slint::ModelRc::from(Rc::new(slint::VecModel::from(v)));
+        ui.global::<Shell>().set_native(true);
+        ui.global::<Theme>().set_desktop_icons(true);
+        let icons = ui.global::<DesktopIcons>();
+        icons.set_items(model(vec![
+            icon("trash", "Trash", "trash", 0, 0),
+            icon("/d/Projetos", "Projetos", "folder", 0, 1),
+            icon("/d/Fotos", "Fotos", "folder", 0, 2),
+            icon("/d/notas.txt", "notas.txt", "file", 0, 3),
+        ]));
+        icons.set_drag_id("/d/notas.txt".into());
+        icons.set_drag_image(slint::Image::load_from_path(std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/ui/icons/file.svg"))).unwrap_or_default());
+        icons.set_drag_name("notas.txt".into());
+        icons.set_drag_x(150.0);
+        icons.set_drag_y(170.0);
+        icons.set_drop_target("/d/Projetos/firmware".into());
+        icons.set_stack_x(112.0);
+        icons.set_stack_y(151.0);
+        icons.set_stack_title("Projetos".into());
+        icons.set_stack_path("/d/Projetos".into());
+        icons.set_stack_can_go_up(false);
+        icons.set_stack_items(model(vec![
+            icon("/d/Projetos/firmware", "firmware", "folder", 0, 0),
+            icon("/d/Projetos/web", "web", "folder", 0, 0),
+            icon("/d/Projetos/app", "app", "folder", 0, 0),
+            icon("/d/Projetos/distro", "distro", "folder", 0, 0),
+            icon("/d/Projetos/README.md", "README.md", "file", 0, 0),
+        ]));
+        icons.set_stack_open(true);
+        save(&window, &out.join("desktop_arrastar_pasta.png"));
+        // Sem o painel: só a pasta acesa embaixo do ícone arrastado.
+        icons.set_stack_open(false);
+        icons.set_drop_target("/d/Projetos".into());
+        icons.set_drag_x(20.0);
+        icons.set_drag_y(165.0);
+        save(&window, &out.join("desktop_arrastar_acesa.png"));
+        icons.set_drag_id("".into());
+        icons.set_drop_target("".into());
+        icons.set_items(model(Vec::new()));
+        ui.global::<Shell>().set_native(false);
+    }
+
     ui.set_launcher_open(true);
     save(&window, &out.join("menu_apps.png"));
     ui.set_launcher_open(false);
