@@ -9,6 +9,7 @@
 #   kalango-firewall ligar | desligar
 #   kalango-firewall permitir PORTAS/PROTO NOME [local]
 #   kalango-firewall ativar | desativar | remover PORTAS/PROTO
+#   kalango-firewall pptp ligar | desligar
 #
 # PORTAS = uma porta (8000) ou uma faixa (6000:6010); PROTO = tcp, udp ou
 # ambos (vira duas regras, uma de cada). "local" = só da rede local (faixas
@@ -23,6 +24,11 @@
 # estado e as regras, uma por linha:
 #   permitir=PORTAS/PROTO ORIGEM ESTADO NOME   (ORIGEM qualquer|local, ESTADO on|off)
 # Linhas antigas "permitir=PORTAS/PROTO NOME" valem como "qualquer on".
+#   pptp=sim   aceita o GRE (protocolo 47) que chega: a VPN PPTP manda os
+#              dados por ele, e o ufw não reconhece a resposta como parte da
+#              conexão (sem o ajudante de conntrack do PPTP, que os kernels
+#              novos não ligam sozinhos). Ligado pelas Configurações → Rede
+#              ao criar uma VPN PPTP.
 set -eu
 
 CONF=/etc/kalango/firewall.conf
@@ -143,6 +149,9 @@ ligar() {
 		ler "$pp" || continue
 		[ "$ESTADO" = on ] && ufw_regra allow "$pp" "$ORIGEM" "$NOME"
 	done
+	if [ -f "$CONF" ] && grep -q '^pptp=sim$' "$CONF"; then
+		ufw allow proto gre from any to any comment 'kalango: PPTP' >/dev/null
+	fi
 	ufw --force enable >/dev/null
 	gravar "ligado=" "ligado=sim"
 }
@@ -213,7 +222,20 @@ remover)
 	fi
 	gravar "permitir=$pp "
 	;;
+pptp)
+	case "${2:-}" in
+	ligar)
+		ufw allow proto gre from any to any comment 'kalango: PPTP' >/dev/null
+		gravar "pptp=" "pptp=sim"
+		;;
+	desligar)
+		ufw delete allow proto gre from any to any >/dev/null 2>&1 || true
+		gravar "pptp="
+		;;
+	*) erro "uso: kalango-firewall pptp ligar|desligar" ;;
+	esac
+	;;
 *)
-	erro "uso: kalango-firewall iniciar|ligar|desligar|permitir PORTAS/PROTO NOME [local]|ativar|desativar|remover PORTAS/PROTO"
+	erro "uso: kalango-firewall iniciar|ligar|desligar|permitir PORTAS/PROTO NOME [local]|ativar|desativar|remover PORTAS/PROTO|pptp ligar|desligar"
 	;;
 esac

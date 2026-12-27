@@ -1,4 +1,4 @@
-//! Configurações → Rede: IP fixo das conexões e VPN (OpenVPN e WireGuard),
+//! Configurações → Rede: IP fixo das conexões e VPN (OpenVPN, WireGuard e PPTP),
 //! como no Ubuntu, tudo pelo NetworkManager.
 //!
 //! - **IP**: `nmcli connection modify <nome> ipv4.method manual|auto ...` e,
@@ -11,6 +11,11 @@
 //!   Por isso o `.conf` (ou o formulário) é lido aqui e a conexão é criada
 //!   direto no NetworkManager pelo D-Bus (`gdbus`), desligada e sem conexão
 //!   automática; o DNS vai depois pelo `nmcli`.
+//! - **PPTP** (roteadores TP-Link e outros, "client-to-LAN" com usuário e
+//!   senha): `nmcli connection add type vpn vpn-type pptp`, com MPPE (que
+//!   exige MS-CHAPv2: recusa EAP, PAP e CHAP). Plugin `network-manager-pptp`.
+//!   O PPTP manda os dados pelo GRE, que o ufw bloqueia na volta: com o
+//!   firewall ligado, `pkexec kalango-firewall pptp ligar` uma vez.
 //! - Escolher arquivo: `zenity --file-selection`.
 
 use std::fs;
@@ -568,6 +573,78 @@ pub fn parse_connections(text: &str) -> (Vec<SavedConnection>, Vec<SavedConnecti
     (nets, vpns)
 }
 
+/// Nome do tipo de VPN mostrado na lista, pelo `vpn.service-type` do
+/// NetworkManager (`org.freedesktop.NetworkManager.pptp`...).
+pub fn vpn_label(service: &str) -> &'static str {
+    let s = service.to_ascii_lowercase();
+    if s.contains("pptp") {
+        "PPTP"
+    } else if s.contains("l2tp") {
+        "L2TP"
+    } else if s.contains("openconnect") {
+        "OpenConnect"
+    } else if s.contains("openvpn") || s.is_empty() {
+        "OpenVPN"
+    } else {
+        "VPN"
+    }
+}
+
+/// Valor de uma lista do `nmcli` (`vpn.data`, `vpn.secrets`): vírgula e
+/// barra invertida vão escapadas (senha com vírgula viraria dois itens).
+pub fn nm_escape(value: &str) -> String {
+    value.replace('\\', "\\\\").replace(',', "\\,")
+}
+
+/// Itens do `vpn.data` de uma VPN PPTP. Com MPPE só o MS-CHAPv2 serve
+/// (é ele que gera a chave da criptografia).
+pub fn pptp_data(server: &str, user: &str, mppe: bool) -> Result<String, String> {
+    let server = server.trim();
+    if server.is_empty() || server.contains(|c: char| c.is_whitespace() || c == ',' || c.is_control()) {
+        return Err(tr("Type the router address (IP or name).", "Digite o endereço do roteador (IP ou nome).").into());
+    }
+    let user = user.trim();
+    if user.is_empty() || user.contains(|c: char| c.is_control()) {
+        return Err(tr("Type the username.", "Digite o usuário.").into());
+    }
+    let mut data = format!("gateway={}, user={}, password-flags=0", nm_escape(server), nm_escape(user));
+    if mppe {
+        data.push_str(", require-mppe=yes, refuse-eap=yes, refuse-pap=yes, refuse-chap=yes");
+    }
+    Ok(data)
+}
+
+/// Cria a VPN PPTP (desligada, sem conexão automática) com a senha salva.
+fn create_pptp(name: &str, server: &str, user: &str, password: &str, mppe: bool) -> Result<(), String> {
+    let data = pptp_data(server, user, mppe)?;
+    nm(&[
+        "connection",
+        "add",
+        "type",
+        "vpn",
+        "vpn-type",
+        "pptp",
+        "con-name",
+        name,
+        "connection.autoconnect",
+        "no",
+        "vpn.data",
+        &data,
+        "vpn.secrets",
+        &format!("password={}", nm_escape(password)),
+    ])
+    .map(|_| ())
+}
+
+/// Com o firewall ligado e o GRE ainda bloqueado, pede para liberá-lo.
+fn allow_pptp_in_firewall() -> Result<(), String> {
+    let conf = fs::read_to_string("/etc/kalango/firewall.conf").unwrap_or_default();
+    if !conf.lines().any(|l| l.trim() == "ligado=sim") || conf.lines().any(|l| l.trim() == "pptp=sim") {
+        return Ok(());
+    }
+    run("pkexec", &[crate::settings::firewall::HELPER, "pptp", "ligar"]).map(|_| ())
+}
+
 /// Roda o `nmcli` (em inglês) e devolve a saída ou a primeira linha do erro.
 fn nm(args: &[&str]) -> Result<String, String> {
     run("nmcli", args)
@@ -647,19 +724,21 @@ fn import_openvpn(path: &str) -> Result<(String, bool), String> {
     Ok((name, needs_login))
 }
 
-/// Grava usuário e senha numa VPN OpenVPN.
+/// Grava usuário e senha numa VPN (OpenVPN usa `username`, PPTP `user`).
 fn set_login(name: &str, user: &str, password: &str) -> Result<(), String> {
+    let service = nm(&["-g", "vpn.service-type", "connection", "show", "id", name]).unwrap_or_default();
+    let key = if vpn_label(service.trim()) == "PPTP" { "user" } else { "username" };
     nm(&[
         "connection",
         "modify",
         "id",
         name,
         "+vpn.data",
-        &format!("username={}", user.trim()),
+        &format!("{key}={}", nm_escape(user.trim())),
         "+vpn.data",
         "password-flags=0",
         "vpn.secrets",
-        &format!("password={password}"),
+        &format!("password={}", nm_escape(password)),
     ])
     .map(|_| ())
 }
@@ -689,6 +768,11 @@ fn background(weak: &Weak<AppWindow>, work: impl FnOnce() -> Result<String, Stri
     });
 }
 
+thread_local! {
+    /// Tipo de cada VPN "vpn" já consultado (nome → "OpenVPN", "PPTP"...).
+    static VPN_KINDS: std::cell::RefCell<std::collections::HashMap<String, String>> = Default::default();
+}
+
 /// Relê as conexões salvas (rápido: um `nmcli`).
 fn refresh(ui: &AppWindow) {
     let d = ui.global::<Device>();
@@ -702,7 +786,24 @@ fn refresh(ui: &AppWindow) {
         .collect();
     let vpns: Vec<VpnConnection> = vpns
         .into_iter()
-        .map(|(name, kind, active)| VpnConnection { name: name.into(), kind: kind.into(), active })
+        .map(|(name, kind, active)| {
+            // "vpn" pode ser OpenVPN, PPTP...: o tipo vem do service-type,
+            // lido uma vez por nome (a lista é relida a cada 3 s).
+            let kind = if kind == "OpenVPN" {
+                VPN_KINDS.with(|k| {
+                    k.borrow_mut()
+                        .entry(name.clone())
+                        .or_insert_with(|| {
+                            let service = nm(&["-g", "vpn.service-type", "connection", "show", "id", &name]).unwrap_or_default();
+                            vpn_label(service.trim()).to_string()
+                        })
+                        .clone()
+                })
+            } else {
+                kind
+            };
+            VpnConnection { name: name.into(), kind: kind.into(), active }
+        })
         .collect();
     d.set_connections(ModelRc::from(Rc::new(VecModel::from(nets))));
     d.set_vpns(ModelRc::from(Rc::new(VecModel::from(vpns))));
@@ -759,6 +860,7 @@ pub fn install(ui: &AppWindow, mode: Mode) -> Option<Timer> {
             .unwrap_or(false)
             || std::path::Path::new("/usr/lib/NetworkManager/VPN/nm-openvpn-service.name").exists(),
     );
+    d.set_pptp_available(std::path::Path::new("/usr/lib/NetworkManager/VPN/nm-pptp-service.name").exists());
 
     // --- Detalhes da conexão e IP ---
     let weak = ui.as_weak();
@@ -1049,6 +1151,37 @@ pub fn install(ui: &AppWindow, mode: Mode) -> Option<Timer> {
     });
 
     let weak = ui.as_weak();
+    d.on_vpn_add_pptp(move |name, server, user, password, mppe| {
+        let name = name.trim().to_string();
+        let (server, user, password) = (server.to_string(), user.to_string(), password.to_string());
+        background(
+            &weak,
+            move || {
+                if name.is_empty() {
+                    return Err(tr("Give the VPN a name.", "Dê um nome à VPN.").into());
+                }
+                create_pptp(&name, &server, &user, &password, mppe)?;
+                // Sem o GRE liberado a VPN fica em "conectando" e cai.
+                Ok(match allow_pptp_in_firewall() {
+                    Ok(()) => tr("VPN added.", "VPN adicionada.").to_string(),
+                    Err(_) => tr(
+                        "VPN added, but the firewall still blocks PPTP: allow it when asked for the password, or turn the firewall off.",
+                        "VPN adicionada, mas o firewall ainda bloqueia o PPTP: libere quando pedir a senha ou desligue o firewall.",
+                    )
+                    .to_string(),
+                })
+            },
+            |d, r| match r {
+                Ok(msg) => {
+                    d.set_vpn_form(0);
+                    d.set_vpn_message(msg.into());
+                }
+                Err(e) => d.set_vpn_message(e.into()),
+            },
+        );
+    });
+
+    let weak = ui.as_weak();
     d.on_wg_generate_key(move || {
         let Some(ui) = weak.upgrade() else { return };
         let d = ui.global::<Device>();
@@ -1235,5 +1368,19 @@ mod tests {
         assert_eq!(nets.len(), 2);
         assert_eq!(nets[1], ("Wired connection 1".to_string(), "ethernet".to_string(), false));
         assert_eq!(vpns, vec![("Trabalho".to_string(), "OpenVPN".to_string(), false), ("casa".to_string(), "WireGuard".to_string(), true)]);
+    }
+
+    #[test]
+    fn vpn_pptp() {
+        assert_eq!(vpn_label("org.freedesktop.NetworkManager.pptp"), "PPTP");
+        assert_eq!(vpn_label("org.freedesktop.NetworkManager.openvpn"), "OpenVPN");
+        assert_eq!(nm_escape(r"a,b\c"), r"a\,b\\c");
+        assert_eq!(
+            pptp_data(" casa.tplinkdns.com ", "tiago", true).unwrap(),
+            "gateway=casa.tplinkdns.com, user=tiago, password-flags=0, require-mppe=yes, refuse-eap=yes, refuse-pap=yes, refuse-chap=yes"
+        );
+        assert_eq!(pptp_data("1.2.3.4", "a,b", false).unwrap(), r"gateway=1.2.3.4, user=a\,b, password-flags=0");
+        assert!(pptp_data("", "tiago", true).is_err());
+        assert!(pptp_data("1.2.3.4", " ", true).is_err());
     }
 }

@@ -122,7 +122,10 @@ Comentários, docs e commits seguem as preferências globais do Tiago (pt-BR, Co
 - **Bluetooth, IP fixo e VPN (2026-11-13), como no Ubuntu:** `src/settings/bluetooth.rs` (`bluetoothctl`; parear numa sessão
   interativa com agente KeyboardDisplay, código do aparelho na tela; botão no painel rápido) e `src/settings/netconfig.rs`
   (Rede → CONEXÕES → "Configurar IP" pelo `nmcli connection modify`; VPN: importar `.ovpn`/`.conf`, formulários
-  OpenVPN e WireGuard). **WireGuard nunca pelo `nmcli connection import`** (liga na hora; com 0.0.0.0/0 derruba a
+  OpenVPN, WireGuard e, desde 2026-12-27, **PPTP** para roteadores TP-Link "client-to-LAN": `nmcli connection add type vpn
+  vpn-type pptp` com MPPE = recusa EAP/PAP/CHAP; o tipo na lista vem do `vpn.service-type`; o ufw bloqueia a volta do GRE,
+  então criar uma PPTP com o firewall ligado roda `pkexec kalango-firewall pptp ligar` = `ufw allow proto gre`, `pptp=sim`
+  no firewall.conf; pacote `network-manager-pptp`). **WireGuard nunca pelo `nmcli connection import`** (liga na hora; com 0.0.0.0/0 derruba a
   rede) nem pelo nmcli (não edita `peers`): o shell lê o `.conf` e cria por `gdbus` → `Settings.AddConnection`,
   desligado. Pacotes: bluez, libspa-0.2-bluetooth, network-manager-openvpn, wireguard-tools, zenity, libglib2.0-bin.
 - **Máquina física do Tiago (notebook HP, 1366×768, dual boot):** atualizar o shell sem formatar por SSH

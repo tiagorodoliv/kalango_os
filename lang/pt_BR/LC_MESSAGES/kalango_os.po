@@ -848,8 +848,8 @@ msgstr "Importar arquivo..."
 msgid "Add VPN"
 msgstr "Adicionar VPN"
 
-msgid "No VPN yet. Import an OpenVPN (.ovpn) or WireGuard (.conf) file, or add one by hand."
-msgstr "Nenhuma VPN ainda. Importe um arquivo do OpenVPN (.ovpn) ou do WireGuard (.conf), ou adicione à mão."
+msgid "No VPN yet. Import an OpenVPN (.ovpn) or WireGuard (.conf) file, or add one by hand (OpenVPN, WireGuard or PPTP)."
+msgstr "Nenhuma VPN ainda. Importe um arquivo do OpenVPN (.ovpn) ou do WireGuard (.conf), ou adicione à mão (OpenVPN, WireGuard ou PPTP)."
 
 msgid "Remove"
 msgstr "Remover"
@@ -1993,3 +1993,15 @@ msgstr "Normal"
 
 msgid "Empty folder"
 msgstr "Pasta vazia"
+
+msgid "PPTP support is not installed (network-manager-pptp)."
+msgstr "O suporte a PPTP não está instalado (network-manager-pptp)."
+
+msgid "MPPE encryption"
+msgstr "Criptografia MPPE"
+
+msgid "Leave on if the router asks for encryption (most do)."
+msgstr "Deixe ligado se o roteador pede criptografia (a maioria pede)."
+
+msgid "PPTP is old and easy to break. Use it only if the router offers nothing better (OpenVPN or WireGuard)."
+msgstr "O PPTP é antigo e fácil de quebrar. Use só se o roteador não oferecer nada melhor (OpenVPN ou WireGuard)."

@@ -550,6 +550,10 @@ export component NetworkPage inherits Rectangle {
     property <string> wg-peer;
     property <string> wg-endpoint;
     property <string> wg-allowed: "0.0.0.0/0";
+    property <string> pp-server;
+    property <string> pp-user;
+    property <string> pp-pass;
+    property <bool> pp-mppe: true;
     // Arquivo escolhido na janela do zenity (Device.pick-file).
     property <int> picked: Device.picked-serial;
     changed picked => {
@@ -888,7 +892,7 @@ export component NetworkPage inherits Rectangle {
             if Device.vpns.length == 0: Text {
                 x: 20px;
                 width: parent.width - 40px;
-                text: @tr("No VPN yet. Import an OpenVPN (.ovpn) or WireGuard (.conf) file, or add one by hand.");
+                text: @tr("No VPN yet. Import an OpenVPN (.ovpn) or WireGuard (.conf) file, or add one by hand (OpenVPN, WireGuard or PPTP).");
                 color: Theme.text-muted;
                 font-family: Theme.sans;
                 font-size: 13.5px;
@@ -965,7 +969,7 @@ export component NetworkPage inherits Rectangle {
             }
         }
 
-        // Formulário de VPN nova (OpenVPN ou WireGuard).
+        // Formulário de VPN nova (OpenVPN, WireGuard ou PPTP).
         if Device.vpn-form != 0: Panel {
             height: form-col.preferred-height;
             form-col := VerticalLayout {
@@ -976,7 +980,7 @@ export component NetworkPage inherits Rectangle {
                     label: @tr("Type");
                     Segmented {
                         x: parent.width - self.width - 20px;
-                        options: ["OpenVPN", "WireGuard"];
+                        options: ["OpenVPN", "WireGuard", "PPTP"];
                         selected: Device.vpn-form - 1;
                         chosen(i) => { Device.vpn-form = i + 1; }
                     }
@@ -1058,6 +1062,34 @@ export component NetworkPage inherits Rectangle {
                 if Device.vpn-form == 2: Field { label: @tr("Server"); text <=> root.wg-endpoint; placeholder: "vpn.example.com:51820"; }
                 if Device.vpn-form == 2: Field { label: @tr("Allowed IPs"); text <=> root.wg-allowed; placeholder: "0.0.0.0/0"; }
 
+                if Device.vpn-form == 3 && !Device.pptp-available: FormTitle {
+                    text: @tr("PPTP support is not installed (network-manager-pptp).");
+                }
+                if Device.vpn-form == 3: Field { label: @tr("Server"); text <=> root.pp-server; placeholder: "myhome.tplinkdns.com"; }
+                if Device.vpn-form == 3: Field { label: @tr("Username"); text <=> root.pp-user; }
+                if Device.vpn-form == 3: Field { label: @tr("Password"); text <=> root.pp-pass; password: true; }
+                if Device.vpn-form == 3: OptionRow {
+                    title: @tr("MPPE encryption");
+                    hint: @tr("Leave on if the router asks for encryption (most do).");
+                    Toggle {
+                        x: parent.width - self.width - 20px;
+                        checked <=> root.pp-mppe;
+                    }
+                }
+                if Device.vpn-form == 3: HorizontalLayout {
+                    padding-left: 20px;
+                    padding-right: 20px;
+                    padding-top: 6px;
+                    padding-bottom: 4px;
+                    Text {
+                    text: @tr("PPTP is old and easy to break. Use it only if the router offers nothing better (OpenVPN or WireGuard).");
+                    color: Theme.text-muted;
+                    font-family: Theme.sans;
+                    font-size: 12.5px;
+                    wrap: word-wrap;
+                    }
+                }
+
                 FormButtons {
                     cancel => { Device.vpn-form = 0; }
                     save => {
@@ -1065,6 +1097,8 @@ export component NetworkPage inherits Rectangle {
                         if (Device.vpn-form == 1) {
                             Device.vpn-add-openvpn(root.vpn-name, root.ov-server, root.ov-port, root.ov-tcp, root.ov-auth,
                                 root.ov-ca, root.ov-cert, root.ov-key, root.ov-user, root.ov-pass);
+                        } else if (Device.vpn-form == 3) {
+                            Device.vpn-add-pptp(root.vpn-name, root.pp-server, root.pp-user, root.pp-pass, root.pp-mppe);
                         } else {
                             Device.vpn-add-wireguard(root.vpn-name, root.wg-address, Device.wg-private-key, root.wg-dns,
                                 root.wg-peer, root.wg-endpoint, root.wg-allowed);

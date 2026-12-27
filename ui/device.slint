@@ -242,13 +242,15 @@ export global Device {
     in property <bool> vpn-available: false;
     /// O plugin do OpenVPN está instalado.
     in property <bool> openvpn-available: false;
+    /// O plugin do PPTP está instalado (network-manager-pptp).
+    in property <bool> pptp-available: false;
     in property <[VpnConnection]> vpns: [];
     /// VPN ligada agora ("" = nenhuma), para o bloco do painel rápido.
     in property <string> vpn-active: "";
     /// VPN ligando/desligando ("" = nenhuma).
     in property <string> vpn-busy: "";
     in-out property <string> vpn-message: "";
-    /// Formulário aberto: 0 = nenhum, 1 = OpenVPN, 2 = WireGuard.
+    /// Formulário aberto: 0 = nenhum, 1 = OpenVPN, 2 = WireGuard, 3 = PPTP.
     in-out property <int> vpn-form: 0;
     /// VPN importada que pede usuário e senha ("" = nenhuma).
     in-out property <string> vpn-login-for: "";
@@ -263,6 +265,8 @@ export global Device {
     /// Nome, endereço, chave privada, DNS, chave pública do servidor,
     /// servidor:porta, IPs permitidos.
     callback vpn-add-wireguard(string, string, string, string, string, string, string);
+    /// Nome, endereço do roteador, usuário, senha, criptografia MPPE.
+    callback vpn-add-pptp(string, string, string, string, bool);
     /// Chaves do WireGuard do formulário (geradas ou digitadas).
     in-out property <string> wg-private-key: "";
     in-out property <string> wg-public-key: "";

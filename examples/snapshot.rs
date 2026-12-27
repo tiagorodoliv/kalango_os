@@ -247,6 +247,7 @@ fn main() {
         let vpns = vec![
             kalango_os::VpnConnection { name: "Trabalho".into(), kind: "OpenVPN".into(), active: true },
             kalango_os::VpnConnection { name: "casa-wg".into(), kind: "WireGuard".into(), active: false },
+            kalango_os::VpnConnection { name: "Roteador TP-Link".into(), kind: "PPTP".into(), active: false },
         ];
         d.set_vpns(slint::ModelRc::new(slint::VecModel::from(vpns)));
         d.set_vpn_available(true);
@@ -288,6 +289,9 @@ fn main() {
         d.set_ip_for("".into());
         d.set_wg_public_key("xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg=".into());
         save(&window, &out.join("config_rede_wireguard.png"));
+        d.set_vpn_form(3);
+        d.set_pptp_available(true);
+        save(&window, &out.join("config_rede_pptp.png"));
         d.set_vpn_form(0);
         d.set_network_available(false);
         ui.set_settings_page(2);
