@@ -55,6 +55,30 @@ iconview:selected:focus, treeview.view:selected:focus, .view:selected:focus {
   background-color: alpha(@kalango_ui_accent, 0.15);
 }
 
+/* Destino de um arraste (pasta embaixo do arquivo arrastado), no painel
+ * lateral do Thunar e no modo lista/árvore: o padrão do Adwaita é uma linha
+ * de 1 px que some no tema escuro. "into" = soltar dentro da pasta (a linha
+ * inteira acende); "before"/"after" = reordenar atalhos (linha de inserção). */
+treeview.view:drop(active),
+treeview.view.into:drop(active) {
+  border: 2px solid @kalango_ui_accent;
+  border-radius: 6px;
+}
+treeview.view.before:drop(active) {
+  border-style: solid none none none;
+  border-width: 3px 0 0 0;
+  border-radius: 0;
+}
+treeview.view.after:drop(active) {
+  border-style: none none solid none;
+  border-width: 0 0 3px 0;
+  border-radius: 0;
+}
+/* Área inteira como destino (soltar na pasta aberta). */
+.view:drop(active), iconview:drop(active), .thunar .standard-view:drop(active) {
+  box-shadow: inset 0 0 0 2px @kalango_ui_accent;
+}
+
 /* Cabeçalho das colunas (modo lista). */
 treeview.view header button, columnview header button {
   background: @kalango_panel;

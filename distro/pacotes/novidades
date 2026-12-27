@@ -3,8 +3,6 @@
 # de instalar. Uma linha curta por novidade, embaixo de [pt] e de [en]
 # (cada marcador sozinho na linha).
 [pt]
-Área de trabalho: arrastar um item sobre uma pasta a destaca e soltar move para dentro dela
-Parado sobre a pasta, ela abre e dá para ir entrando nas subpastas até soltar
+Gerenciador de arquivos: ao arrastar, a pasta de destino fica destacada na cor do sistema
 [en]
-Desktop: dragging an item over a folder highlights it and dropping moves the item into it
-Hold still over a folder to open it and keep going into subfolders until you drop
+File manager: while dragging, the target folder is highlighted in the accent color

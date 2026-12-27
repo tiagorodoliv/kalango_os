@@ -365,6 +365,16 @@ Comentários, docs e commits seguem as preferências globais do Tiago (pt-BR, Co
   de trabalho a grava ao entrar). **Cor da seleção:** o Ptyxis 48 do Debian não tem opção e ignora CSS; o VTE aceita
   OSC 17/19, mandado a cada aba por `/usr/share/kalango/terminal-cores.sh` (só com `VTE_VERSION`), lido pelo
   `.zshrc` do KalangOS (o postinst acrescenta a linha nos `.zshrc` que são nossos, 1ª linha "# ~/.zshrc do Kalang").
+- **Arrastar no Thunar (2026-12-25):** o destino de um arraste era a linha de 1 px do Adwaita, invisível no tema escuro:
+  `regras.css` (Kalango e Kalango-Claro) dá borda de 2 px na cor de destaque à linha `treeview.view.into:drop(active)`,
+  linha de inserção de 3 px em `.before`/`.after` (reordenar atalhos) e contorno na área inteira. O GtkTreeView só
+  desenha o destino com `gtk_render_frame` (borda; fundo não vale). Teste sem tela: janela GTK3 em Python com
+  `set_drag_dest_row` num labwc headless + grim. **O painel Locais do Thunar 4.20 não abre local ao parar em cima** (só a
+  área principal abre pasta, 1 s; o modo Árvore expande, 0,75 s): `distro/thunar/kalango-locais-de-mola.patch` (timer de
+  1 s no `drag_motion` do `thunar-shortcuts-view.c`, só na posição "into", que seleciona a linha e chama
+  `thunar_shortcuts_view_open`) e **Thunar próprio** `4.20.2-1+deb13u1+kalangoN` por `distro/thunar/gerar-deb.sh` (sudo,
+  builder, como o labwc; saem 5 pacotes em `distro/out/thunar`, publicar os 5; a ISO leva thunar, thunar-data e
+  libthunarx-3-0). Se o Debian publicar outra atualização do Thunar, a dele ganha: gerar de novo em cima dela.
 - **Thunar "Abrir terminal aqui":** o padrão do Debian usa `exo-open --launch TerminalEmulator`, que no Xfce 4.20
   precisa do `xfce4-helpers` (não instalado) e falha calado; `shell::thunar` troca por `foot -D %f` no `uca.xml`.
 - **Proteção contra cascata (2026-11-17):** o `examples/snapshot`, rodado dentro da sessão (herdava

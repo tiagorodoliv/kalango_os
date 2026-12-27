@@ -192,6 +192,19 @@ if [ -n "$LABWC_DEB" ]; then
 else
 	echo ">> Aviso: sem distro/out/labwc_*+kalango*.deb (distro/labwc/gerar-deb.sh); a ISO vai com o labwc do Debian" >&2
 fi
+# Thunar com os patches do KalangOS (locais do painel lateral "de mola"),
+# gerado por distro/thunar/gerar-deb.sh. Só os pacotes que a ISO instala.
+rm -f "$BUILDER/work/iso/config/packages.chroot"/thunar_*.deb \
+	"$BUILDER/work/iso/config/packages.chroot"/thunar-data_*.deb \
+	"$BUILDER/work/iso/config/packages.chroot"/libthunarx-3-0_*.deb
+if ls "$OUT"/thunar/thunar_*+kalango*_amd64.deb >/dev/null 2>&1; then
+	for pkg in thunar thunar-data libthunarx-3-0; do
+		cp "$OUT"/thunar/${pkg}_*+kalango*.deb "$BUILDER/work/iso/config/packages.chroot/"
+	done
+	echo ">> Usando o Thunar de $OUT/thunar"
+else
+	echo ">> Aviso: sem distro/out/thunar (distro/thunar/gerar-deb.sh); a ISO vai com o Thunar do Debian" >&2
+fi
 chown "$OWNER" "$OUT"/kalango-shell_*.deb "$OUT"/kalango-papeis-de-parede_*.deb
 # A mesma versão já publicada no apt com outro conteúdo (cada compilação gera um
 # binário diferente) quebra o lb build lá no fim: o apt da ISO vê as duas e

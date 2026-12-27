@@ -1,0 +1,131 @@
+--- a/thunar/thunar-shortcuts-view.c	2026-12-25 23:27:47.270144481 -0300
++++ b/thunar/thunar-shortcuts-view.c	2026-12-25 23:28:13.137517031 -0300
+@@ -122,6 +122,11 @@
+                                    gint            x,
+                                    gint            y,
+                                    guint           timestamp);
++/* KalangOS: spring-loaded locations (see thunar_shortcuts_view_spring_timer) */
++static void
++thunar_shortcuts_view_spring_cancel (ThunarShortcutsView *view);
++static gboolean
++thunar_shortcuts_view_spring_timer (gpointer user_data);
+ static void
+ thunar_shortcuts_view_drag_leave (GtkWidget      *widget,
+                                   GdkDragContext *context,
+@@ -201,6 +206,10 @@
+   GtkTreeViewClass __parent__;
+ };
+ 
++/* KalangOS: time over a location, during a drag, until it opens in the
++ * window (the same as the main view, thunar-standard-view.c) */
++#define THUNAR_SHORTCUTS_VIEW_SPRING_DELAY (1000)
++
+ struct _ThunarShortcutsView
+ {
+   GtkTreeView __parent__;
+@@ -226,6 +235,10 @@
+   guint  drop_occurred : 1;
+   GList *drop_file_list; /* the list of URIs that are contained in the drop data */
+ 
++  /* KalangOS: location under the drag and the timer that opens it */
++  guint        spring_timer_id;
++  GtkTreePath *spring_path;
++
+   /* id of the signal used to queue a resize on the
+    * column whenever the shortcuts icon size is changed.
+    */
+@@ -471,6 +484,9 @@
+   /* release drop path list (if drag_leave wasn't called) */
+   thunar_g_list_free_full (view->drop_file_list);
+ 
++  /* KalangOS: no timer may outlive the view */
++  thunar_shortcuts_view_spring_cancel (view);
++
+   /* release the provider factory */
+   g_object_unref (G_OBJECT (view->provider_factory));
+ 
+@@ -1012,6 +1028,25 @@
+       return FALSE;
+     }
+ 
++  /* KalangOS: dropping files into a location (not reordering shortcuts):
++   * hovering over it opens it in the window, so the drag can go on into its
++   * folders (the main view already opens folders after the same delay) */
++  if (path != NULL && action != 0
++      && (position == GTK_TREE_VIEW_DROP_INTO_OR_AFTER || position == GTK_TREE_VIEW_DROP_INTO_OR_BEFORE))
++    {
++      if (view->spring_path == NULL || gtk_tree_path_compare (view->spring_path, path) != 0)
++        {
++          thunar_shortcuts_view_spring_cancel (view);
++          view->spring_path = gtk_tree_path_copy (path);
++          view->spring_timer_id = g_timeout_add (THUNAR_SHORTCUTS_VIEW_SPRING_DELAY,
++                                                 thunar_shortcuts_view_spring_timer, view);
++        }
++    }
++  else
++    {
++      thunar_shortcuts_view_spring_cancel (view);
++    }
++
+   /* check if we have a drop path */
+   if (G_LIKELY (path != NULL))
+     {
+@@ -1033,6 +1068,48 @@
+ 
+ 
+ 
++/* KalangOS: stops the timer that opens the location under the drag */
++static void
++thunar_shortcuts_view_spring_cancel (ThunarShortcutsView *view)
++{
++  if (view->spring_timer_id != 0)
++    {
++      g_source_remove (view->spring_timer_id);
++      view->spring_timer_id = 0;
++    }
++  if (view->spring_path != NULL)
++    {
++      gtk_tree_path_free (view->spring_path);
++      view->spring_path = NULL;
++    }
++}
++
++
++
++/* KalangOS: the drag stayed over a location: opens it in the window, like a
++ * click on it (the drag goes on in the main view, which opens folders too) */
++static gboolean
++thunar_shortcuts_view_spring_timer (gpointer user_data)
++{
++  ThunarShortcutsView *view = THUNAR_SHORTCUTS_VIEW (user_data);
++  GtkTreeSelection    *selection;
++
++  view->spring_timer_id = 0;
++  if (view->spring_path == NULL)
++    return G_SOURCE_REMOVE;
++
++  selection = gtk_tree_view_get_selection (GTK_TREE_VIEW (view));
++  if (GTK_IS_TREE_SELECTION (selection))
++    {
++      gtk_tree_selection_select_path (selection, view->spring_path);
++      thunar_shortcuts_view_open (view, THUNAR_ACTION_MANAGER_CHANGE_DIRECTORY);
++    }
++
++  return G_SOURCE_REMOVE;
++}
++
++
++
+ static void
+ thunar_shortcuts_view_drag_leave (GtkWidget      *widget,
+                                   GdkDragContext *context,
+@@ -1040,6 +1117,9 @@
+ {
+   ThunarShortcutsView *view = THUNAR_SHORTCUTS_VIEW (widget);
+ 
++  /* KalangOS: the drag left the pane (or was dropped) */
++  thunar_shortcuts_view_spring_cancel (view);
++
+   /* reset the "drop-file" of the icon renderer */
+   g_object_set (G_OBJECT (view->icon_renderer), "drop-file", NULL, NULL);
+ 
