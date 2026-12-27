@@ -272,11 +272,22 @@ export global Device {
     /// Nome, endereço, chave privada, DNS, chave pública do servidor,
     /// servidor:porta, IPs permitidos.
     callback vpn-add-wireguard(string, string, string, string, string, string, string);
-    /// Nome, endereço do roteador, usuário, senha, criptografia MPPE.
-    callback vpn-add-pptp(string, string, string, string, bool);
-    /// Nome, endereço do roteador, usuário, senha, chave pré-compartilhada
-    /// ("" = L2TP sem IPsec).
-    callback vpn-add-l2tp(string, string, string, string, string);
+    /// UUID ("" = VPN nova; senão grava nessa), nome, endereço do roteador,
+    /// usuário, senha ("" ao editar = mantém), criptografia MPPE.
+    callback vpn-add-pptp(string, string, string, string, string, bool);
+    /// UUID ("" = VPN nova), nome, endereço do roteador, usuário, senha,
+    /// chave pré-compartilhada ("" = L2TP sem IPsec; ao editar = mantém).
+    callback vpn-add-l2tp(string, string, string, string, string, string);
+    /// Editar uma VPN: PPTP e L2TP abrem o formulário preenchido (os campos
+    /// `vpn-edit-*` e `vpn-edit-serial` + 1); as outras, o nm-connection-editor.
+    callback vpn-edit(string /* uuid */);
+    /// UUID da VPN no formulário ("" = VPN nova).
+    in-out property <string> vpn-edit-id: "";
+    in property <int> vpn-edit-serial: 0;
+    in property <string> vpn-edit-name;
+    in property <string> vpn-edit-server;
+    in property <string> vpn-edit-user;
+    in property <bool> vpn-edit-mppe: true;
     /// Chaves do WireGuard do formulário (geradas ou digitadas).
     in-out property <string> wg-private-key: "";
     in-out property <string> wg-public-key: "";

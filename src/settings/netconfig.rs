@@ -706,6 +706,104 @@ fn create_pptp(name: &str, server: &str, user: &str, password: &str, mppe: bool)
     .map(|_| ())
 }
 
+/// Itens de um `vpn.data`/`vpn.secrets` como o `nmcli -g` mostra
+/// (`chave = valor, chave = valor`, com `\,` e `\\` escapados).
+pub fn parse_vpn_data(text: &str) -> Vec<(String, String)> {
+    let mut items = Vec::new();
+    let mut cur = String::new();
+    let mut chars = text.trim().chars();
+    let mut flush = |cur: &mut String| {
+        if let Some((k, v)) = cur.split_once(" = ") {
+            items.push((k.trim().to_string(), v.to_string()));
+        }
+        cur.clear();
+    };
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => {
+                if let Some(n) = chars.next() {
+                    cur.push(n);
+                }
+            }
+            ',' => flush(&mut cur),
+            _ => cur.push(c),
+        }
+    }
+    flush(&mut cur);
+    items
+}
+
+/// Dados de uma VPN para o formulário de editar.
+pub struct VpnEditData {
+    pub name: String,
+    /// "PPTP", "L2TP"... (ver [`vpn_label`]).
+    pub kind: &'static str,
+    pub server: String,
+    pub user: String,
+    pub mppe: bool,
+}
+
+/// Lê nome, tipo e dados de uma VPN pelo UUID.
+fn read_vpn(uuid: &str) -> Result<VpnEditData, String> {
+    let out = nm(&["-g", "connection.id,connection.type,vpn.service-type,vpn.data", "connection", "show", "uuid", uuid])?;
+    let mut lines = out.lines();
+    let name = lines.next().unwrap_or_default().to_string();
+    let ctype = lines.next().unwrap_or_default().trim().to_string();
+    let service = lines.next().unwrap_or_default().trim().to_string();
+    let data = parse_vpn_data(lines.next().unwrap_or_default());
+    let get = |k: &str| data.iter().find(|(key, _)| key == k).map(|(_, v)| v.clone()).unwrap_or_default();
+    Ok(VpnEditData {
+        // Um nome com ":" vem escapado ("\:") na saída do -g.
+        name: name.replace("\\:", ":"),
+        kind: if ctype == "wireguard" { "WireGuard" } else { vpn_label(&service) },
+        server: get("gateway"),
+        user: get("user"),
+        mppe: get("require-mppe") == "yes",
+    })
+}
+
+/// Grava as mudanças de uma VPN PPTP ou L2TP já salva. Só troca as chaves
+/// do formulário (`+vpn.data`): ajustes feitos à mão continuam. Senha e PSK
+/// vazias mantêm as atuais.
+fn update_vpn(uuid: &str, name: &str, server: &str, user: &str, password: &str, mppe: Option<bool>, psk: &str) -> Result<(), String> {
+    // Mesmas validações da criação.
+    pptp_data(server, user, false)?;
+    if psk.contains(|c: char| c.is_control()) {
+        return Err(tr("The pre-shared key has an invalid character.", "A chave pré-compartilhada tem um caractere inválido.").into());
+    }
+    let current = read_vpn(uuid)?;
+    if name != current.name {
+        ensure_new_name(name)?;
+    }
+    let mut args: Vec<String> = ["connection", "modify", "uuid", uuid, "connection.id", name].map(String::from).to_vec();
+    let mut add = |op: &str, item: String| {
+        args.push(op.to_string());
+        args.push(item);
+    };
+    add("+vpn.data", format!("gateway={}", nm_escape(server.trim())));
+    add("+vpn.data", format!("user={}", nm_escape(user.trim())));
+    match mppe {
+        Some(true) => add("+vpn.data", "require-mppe=yes, refuse-eap=yes, refuse-pap=yes, refuse-chap=yes".into()),
+        Some(false) => {
+            for k in ["require-mppe", "refuse-eap", "refuse-pap", "refuse-chap"] {
+                add("-vpn.data", k.into());
+            }
+        }
+        None => {}
+    }
+    if !password.is_empty() {
+        add("+vpn.data", "password-flags=0".into());
+        add("+vpn.secrets", format!("password={}", nm_escape(password)));
+    }
+    let psk = psk.trim();
+    if !psk.is_empty() {
+        add("+vpn.data", "ipsec-enabled=yes, ipsec-psk-flags=0".into());
+        add("+vpn.secrets", format!("ipsec-psk={}", nm_escape(psk)));
+    }
+    let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+    nm(&refs).map(|_| ())
+}
+
 /// Com o firewall ligado e o GRE ainda bloqueado, pede para liberá-lo.
 fn allow_pptp_in_firewall() -> Result<(), String> {
     let conf = fs::read_to_string("/etc/kalango/firewall.conf").unwrap_or_default();
@@ -1237,14 +1335,18 @@ pub fn install(ui: &AppWindow, mode: Mode) -> Option<Timer> {
     });
 
     let weak = ui.as_weak();
-    d.on_vpn_add_pptp(move |name, server, user, password, mppe| {
+    d.on_vpn_add_pptp(move |uuid, name, server, user, password, mppe| {
         let name = name.trim().to_string();
-        let (server, user, password) = (server.to_string(), user.to_string(), password.to_string());
+        let (uuid, server, user, password) = (uuid.to_string(), server.to_string(), user.to_string(), password.to_string());
         background(
             &weak,
             move || {
                 if name.is_empty() {
                     return Err(tr("Give the VPN a name.", "Dê um nome à VPN.").into());
+                }
+                if !uuid.is_empty() {
+                    update_vpn(&uuid, &name, &server, &user, &password, Some(mppe), "")?;
+                    return Ok(tr("VPN saved.", "VPN salva.").to_string());
                 }
                 create_pptp(&name, &server, &user, &password, mppe)?;
                 // Sem o GRE liberado a VPN fica em "conectando" e cai.
@@ -1260,6 +1362,7 @@ pub fn install(ui: &AppWindow, mode: Mode) -> Option<Timer> {
             |d, r| match r {
                 Ok(msg) => {
                     d.set_vpn_form(0);
+                    d.set_vpn_edit_id(SharedString::new());
                     d.set_vpn_message(msg.into());
                 }
                 Err(e) => d.set_vpn_message(e.into()),
@@ -1268,14 +1371,19 @@ pub fn install(ui: &AppWindow, mode: Mode) -> Option<Timer> {
     });
 
     let weak = ui.as_weak();
-    d.on_vpn_add_l2tp(move |name, server, user, password, psk| {
+    d.on_vpn_add_l2tp(move |uuid, name, server, user, password, psk| {
         let name = name.trim().to_string();
-        let (server, user, password, psk) = (server.to_string(), user.to_string(), password.to_string(), psk.to_string());
+        let (uuid, server, user, password, psk) =
+            (uuid.to_string(), server.to_string(), user.to_string(), password.to_string(), psk.to_string());
         background(
             &weak,
             move || {
                 if name.is_empty() {
                     return Err(tr("Give the VPN a name.", "Dê um nome à VPN.").into());
+                }
+                if !uuid.is_empty() {
+                    update_vpn(&uuid, &name, &server, &user, &password, None, &psk)?;
+                    return Ok(tr("VPN saved.", "VPN salva.").to_string());
                 }
                 create_l2tp(&name, &server, &user, &password, &psk)?;
                 Ok(tr("VPN added.", "VPN adicionada.").to_string())
@@ -1283,11 +1391,45 @@ pub fn install(ui: &AppWindow, mode: Mode) -> Option<Timer> {
             |d, r| match r {
                 Ok(msg) => {
                     d.set_vpn_form(0);
+                    d.set_vpn_edit_id(SharedString::new());
                     d.set_vpn_message(msg.into());
                 }
                 Err(e) => d.set_vpn_message(e.into()),
             },
         );
+    });
+
+    let weak = ui.as_weak();
+    d.on_vpn_edit(move |uuid| {
+        let uuid = uuid.to_string();
+        let id = uuid.clone();
+        let weak2 = weak.clone();
+        std::thread::spawn(move || {
+            let r = read_vpn(&uuid);
+            // OpenVPN e WireGuard têm certificados e chaves: editor completo.
+            if let Ok(v) = &r {
+                if v.kind != "PPTP" && v.kind != "L2TP" {
+                    let _ = Command::new("nm-connection-editor").arg(format!("--edit={uuid}")).spawn();
+                }
+            }
+            let _ = slint::invoke_from_event_loop(move || {
+                let Some(ui) = weak2.upgrade() else { return };
+                let d = ui.global::<Device>();
+                match r {
+                    Ok(v) if v.kind == "PPTP" || v.kind == "L2TP" => {
+                        d.set_vpn_edit_name(v.name.into());
+                        d.set_vpn_edit_server(v.server.into());
+                        d.set_vpn_edit_user(v.user.into());
+                        d.set_vpn_edit_mppe(v.mppe);
+                        d.set_vpn_edit_serial(d.get_vpn_edit_serial() + 1);
+                        d.set_vpn_edit_id(id.into());
+                        d.set_vpn_form(if v.kind == "PPTP" { 3 } else { 4 });
+                    }
+                    Ok(_) => {}
+                    Err(e) => d.set_vpn_message(e.into()),
+                }
+            });
+        });
     });
 
     let weak = ui.as_weak();
@@ -1499,6 +1641,19 @@ mod tests {
         assert_eq!(pptp_data("1.2.3.4", "a,b", false).unwrap(), r"gateway=1.2.3.4, user=a\,b, password-flags=0");
         assert!(pptp_data("", "tiago", true).is_err());
         assert!(pptp_data("1.2.3.4", " ", true).is_err());
+    }
+
+    #[test]
+    fn le_vpn_data() {
+        assert_eq!(
+            parse_vpn_data("gateway = 45.6.151.200, ipsec-enabled = yes, user = a\\,b\\\\c\n"),
+            vec![
+                ("gateway".to_string(), "45.6.151.200".to_string()),
+                ("ipsec-enabled".to_string(), "yes".to_string()),
+                ("user".to_string(), "a,b\\c".to_string()),
+            ]
+        );
+        assert!(parse_vpn_data("").is_empty());
     }
 
     #[test]

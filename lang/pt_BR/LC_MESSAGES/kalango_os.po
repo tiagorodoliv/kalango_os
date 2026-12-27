@@ -2014,3 +2014,12 @@ msgstr "Deixe ligado se o roteador pede criptografia (a maioria pede)."
 
 msgid "PPTP is old and easy to break. Use it only if the router offers nothing better (OpenVPN or WireGuard)."
 msgstr "O PPTP é antigo e fácil de quebrar. Use só se o roteador não oferecer nada melhor (OpenVPN ou WireGuard)."
+
+msgid "Edit"
+msgstr "Editar"
+
+msgid "Edit VPN"
+msgstr "Editar VPN"
+
+msgid "Unchanged"
+msgstr "Sem alteração"

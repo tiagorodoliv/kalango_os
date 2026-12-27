@@ -556,6 +556,16 @@ export component NetworkPage inherits Rectangle {
     property <bool> pp-mppe: true;
     property <string> l2-psk;
     // Arquivo escolhido na janela do zenity (Device.pick-file).
+    // VPN aberta para editar: copia os dados lidos pelo Rust para o formulário.
+    property <int> vpn-edit: Device.vpn-edit-serial;
+    changed vpn-edit => {
+        root.vpn-name = Device.vpn-edit-name;
+        root.pp-server = Device.vpn-edit-server;
+        root.pp-user = Device.vpn-edit-user;
+        root.pp-mppe = Device.vpn-edit-mppe;
+        root.pp-pass = "";
+        root.l2-psk = "";
+    }
     property <int> picked: Device.picked-serial;
     changed picked => {
         if (Device.picked-purpose == "ca") {
@@ -884,7 +894,17 @@ export component NetworkPage inherits Rectangle {
                 text: @tr("Add VPN");
                 clicked => {
                     Device.vpn-message = "";
-                    Device.vpn-form = Device.vpn-form != 0 ? 0 : Device.openvpn-available ? 1 : 2;
+                    if (Device.vpn-form == 0 || Device.vpn-edit-id != "") {
+                        // Formulário limpo (pode ter ficado o de uma VPN editada).
+                        root.vpn-name = "";
+                        root.pp-server = "";
+                        root.pp-user = "";
+                        root.pp-pass = "";
+                        root.pp-mppe = true;
+                        root.l2-psk = "";
+                    }
+                    Device.vpn-form = Device.vpn-form != 0 && Device.vpn-edit-id == "" ? 0 : Device.openvpn-available ? 1 : 2;
+                    Device.vpn-edit-id = "";
                 }
             }
         }
@@ -925,11 +945,21 @@ export component NetworkPage inherits Rectangle {
                         overflow: elide;
                     }
                     Text {
-                        text: Device.vpn-busy == v.uuid ? @tr("Please wait...") : v.active ? v.kind + " · " + @tr("Connected") : v.kind;
+                        text: Device.vpn-busy != "" && Device.vpn-busy == v.uuid ? @tr("Please wait...") : v.active ? v.kind + " · " + @tr("Connected") : v.kind;
                         color: v.active ? Theme.accent : Theme.text-muted;
                         font-family: Theme.sans;
                         font-size: 12.5px;
                         overflow: elide;
+                    }
+                }
+                ForgetLink {
+                    x: remove.x - self.width - 6px;
+                    height: 30px;
+                    text: @tr("Edit");
+                    font-size: 12.5px;
+                    clicked => {
+                        Device.vpn-message = "";
+                        Device.vpn-edit(v.uuid);
                     }
                 }
                 remove := ForgetLink {
@@ -976,8 +1006,8 @@ export component NetworkPage inherits Rectangle {
             form-col := VerticalLayout {
                 padding-top: 10px;
                 padding-bottom: 12px;
-                FormTitle { text: @tr("New VPN"); }
-                FormRow {
+                FormTitle { text: Device.vpn-edit-id != "" ? @tr("Edit VPN") : @tr("New VPN"); }
+                if Device.vpn-edit-id == "": FormRow {
                     label: @tr("Type");
                     Segmented {
                         x: parent.width - self.width - 20px;
@@ -1072,8 +1102,18 @@ export component NetworkPage inherits Rectangle {
                 // Servidor, usuário e senha são os mesmos campos no PPTP e no L2TP.
                 if Device.vpn-form >= 3: Field { label: @tr("Server"); text <=> root.pp-server; placeholder: "myhome.tplinkdns.com"; }
                 if Device.vpn-form >= 3: Field { label: @tr("Username"); text <=> root.pp-user; }
-                if Device.vpn-form >= 3: Field { label: @tr("Password"); text <=> root.pp-pass; password: true; }
-                if Device.vpn-form == 4: Field { label: @tr("Pre-shared key (IPsec)"); text <=> root.l2-psk; password: true; }
+                if Device.vpn-form >= 3: Field {
+                    label: @tr("Password");
+                    text <=> root.pp-pass;
+                    password: true;
+                    placeholder: Device.vpn-edit-id != "" ? @tr("Unchanged") : "";
+                }
+                if Device.vpn-form == 4: Field {
+                    label: @tr("Pre-shared key (IPsec)");
+                    text <=> root.l2-psk;
+                    password: true;
+                    placeholder: Device.vpn-edit-id != "" ? @tr("Unchanged") : "";
+                }
                 if Device.vpn-form == 4: HorizontalLayout {
                     padding-left: 20px;
                     padding-right: 20px;
@@ -1110,16 +1150,19 @@ export component NetworkPage inherits Rectangle {
                 }
 
                 FormButtons {
-                    cancel => { Device.vpn-form = 0; }
+                    cancel => {
+                        Device.vpn-form = 0;
+                        Device.vpn-edit-id = "";
+                    }
                     save => {
                         Device.vpn-message = "";
                         if (Device.vpn-form == 1) {
                             Device.vpn-add-openvpn(root.vpn-name, root.ov-server, root.ov-port, root.ov-tcp, root.ov-auth,
                                 root.ov-ca, root.ov-cert, root.ov-key, root.ov-user, root.ov-pass);
                         } else if (Device.vpn-form == 3) {
-                            Device.vpn-add-pptp(root.vpn-name, root.pp-server, root.pp-user, root.pp-pass, root.pp-mppe);
+                            Device.vpn-add-pptp(Device.vpn-edit-id, root.vpn-name, root.pp-server, root.pp-user, root.pp-pass, root.pp-mppe);
                         } else if (Device.vpn-form == 4) {
-                            Device.vpn-add-l2tp(root.vpn-name, root.pp-server, root.pp-user, root.pp-pass, root.l2-psk);
+                            Device.vpn-add-l2tp(Device.vpn-edit-id, root.vpn-name, root.pp-server, root.pp-user, root.pp-pass, root.l2-psk);
                         } else {
                             Device.vpn-add-wireguard(root.vpn-name, root.wg-address, Device.wg-private-key, root.wg-dns,
                                 root.wg-peer, root.wg-endpoint, root.wg-allowed);

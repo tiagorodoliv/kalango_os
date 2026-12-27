@@ -240,8 +240,8 @@ fn main() {
         d.set_network_status("Conectado ao Wi-Fi Casa".into());
         d.set_wifi_enabled(false);
         let conns = vec![
-            kalango_os::NetConnection { name: "Casa".into(), kind: "wifi".into(), active: true, uuid: "".into() },
-            kalango_os::NetConnection { name: "Wired connection 1".into(), kind: "ethernet".into(), active: false, uuid: "".into() },
+            kalango_os::NetConnection { name: "Casa".into(), kind: "wifi".into(), active: true },
+            kalango_os::NetConnection { name: "Wired connection 1".into(), kind: "ethernet".into(), active: false },
         ];
         d.set_connections(slint::ModelRc::new(slint::VecModel::from(conns)));
         let vpns = vec![
@@ -295,6 +295,13 @@ fn main() {
         d.set_vpn_form(4);
         d.set_l2tp_available(true);
         save(&window, &out.join("config_rede_l2tp.png"));
+        d.set_vpn_edit_name("Vila Verde".into());
+        d.set_vpn_edit_server("45.6.151.200".into());
+        d.set_vpn_edit_user("tiago".into());
+        d.set_vpn_edit_serial(1);
+        d.set_vpn_edit_id("x".into());
+        save(&window, &out.join("config_rede_vpn_editar.png"));
+        d.set_vpn_edit_id("".into());
         d.set_vpn_form(0);
         d.set_network_available(false);
         ui.set_settings_page(2);
