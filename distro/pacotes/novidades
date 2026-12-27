@@ -3,6 +3,6 @@
 # de instalar. Uma linha curta por novidade, embaixo de [pt] e de [en]
 # (cada marcador sozinho na linha).
 [pt]
-VPN PPTP (roteadores TP-Link e outros) em Configurações → Rede, com usuário, senha e MPPE
+VPN L2TP/IPsec (roteadores TP-Link e outros) em Configurações → Rede, com usuário, senha e chave pré-compartilhada
 [en]
-PPTP VPN (TP-Link and other routers) in Settings → Network, with username, password and MPPE
+L2TP/IPsec VPN (TP-Link and other routers) in Settings → Network, with username, password and pre-shared key

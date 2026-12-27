@@ -848,8 +848,8 @@ msgstr "Importar arquivo..."
 msgid "Add VPN"
 msgstr "Adicionar VPN"
 
-msgid "No VPN yet. Import an OpenVPN (.ovpn) or WireGuard (.conf) file, or add one by hand (OpenVPN, WireGuard or PPTP)."
-msgstr "Nenhuma VPN ainda. Importe um arquivo do OpenVPN (.ovpn) ou do WireGuard (.conf), ou adicione à mão (OpenVPN, WireGuard ou PPTP)."
+msgid "No VPN yet. Import an OpenVPN (.ovpn) or WireGuard (.conf) file, or add one by hand (OpenVPN, WireGuard, PPTP or L2TP/IPsec)."
+msgstr "Nenhuma VPN ainda. Importe um arquivo do OpenVPN (.ovpn) ou do WireGuard (.conf), ou adicione à mão (OpenVPN, WireGuard, PPTP ou L2TP/IPsec)."
 
 msgid "Remove"
 msgstr "Remover"
@@ -1996,6 +1996,15 @@ msgstr "Pasta vazia"
 
 msgid "PPTP support is not installed (network-manager-pptp)."
 msgstr "O suporte a PPTP não está instalado (network-manager-pptp)."
+
+msgid "L2TP support is not installed (network-manager-l2tp)."
+msgstr "O suporte a L2TP não está instalado (network-manager-l2tp)."
+
+msgid "Pre-shared key (IPsec)"
+msgstr "Chave pré-compartilhada (IPsec)"
+
+msgid "The pre-shared key is on the router's L2TP/IPsec page. Leave it empty only for L2TP without IPsec (no encryption)."
+msgstr "A chave pré-compartilhada fica na página L2TP/IPsec do roteador. Deixe vazia só para L2TP sem IPsec (sem criptografia)."
 
 msgid "MPPE encryption"
 msgstr "Criptografia MPPE"

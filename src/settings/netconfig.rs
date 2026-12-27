@@ -1,4 +1,4 @@
-//! Configurações → Rede: IP fixo das conexões e VPN (OpenVPN, WireGuard e PPTP),
+//! Configurações → Rede: IP fixo das conexões e VPN (OpenVPN, WireGuard, PPTP e L2TP/IPsec),
 //! como no Ubuntu, tudo pelo NetworkManager.
 //!
 //! - **IP**: `nmcli connection modify <nome> ipv4.method manual|auto ...` e,
@@ -16,6 +16,12 @@
 //!   exige MS-CHAPv2: recusa EAP, PAP e CHAP). Plugin `network-manager-pptp`.
 //!   O PPTP manda os dados pelo GRE, que o ufw bloqueia na volta: com o
 //!   firewall ligado, `pkexec kalango-firewall pptp ligar` uma vez.
+//! - **L2TP/IPsec** (o outro servidor dos roteadores TP-Link): `vpn-type l2tp`
+//!   com chave pré-compartilhada (PSK). Plugin `network-manager-l2tp`
+//!   (strongSwan). Os algoritmos ficam no padrão do plugin, que já é a
+//!   mistura das propostas do Windows 10 e do iOS: o roteador escolhe.
+//!   Sem PSK vira L2TP puro (sem IPsec). Vai por UDP 500/4500, que o
+//!   firewall deixa voltar (é resposta de conexão que saiu).
 //! - Escolher arquivo: `zenity --file-selection`.
 
 use std::fs;
@@ -614,6 +620,47 @@ pub fn pptp_data(server: &str, user: &str, mppe: bool) -> Result<String, String>
     Ok(data)
 }
 
+/// Itens do `vpn.data` de uma VPN L2TP; com PSK liga o IPsec (a chave vai
+/// nos segredos, `ipsec-psk-flags=0` = guardada pelo NetworkManager).
+pub fn l2tp_data(server: &str, user: &str, ipsec: bool) -> Result<String, String> {
+    // Mesmas regras de endereço e usuário do PPTP.
+    let mut data = pptp_data(server, user, false)?;
+    if ipsec {
+        data.push_str(", ipsec-enabled=yes, ipsec-psk-flags=0");
+    }
+    Ok(data)
+}
+
+/// Cria a VPN L2TP (desligada, sem conexão automática) com senha e PSK salvos.
+fn create_l2tp(name: &str, server: &str, user: &str, password: &str, psk: &str) -> Result<(), String> {
+    let psk = psk.trim();
+    if psk.contains(|c: char| c.is_control()) {
+        return Err(tr("The pre-shared key has an invalid character.", "A chave pré-compartilhada tem um caractere inválido.").into());
+    }
+    let data = l2tp_data(server, user, !psk.is_empty())?;
+    let mut secrets = format!("password={}", nm_escape(password));
+    if !psk.is_empty() {
+        secrets.push_str(&format!(", ipsec-psk={}", nm_escape(psk)));
+    }
+    nm(&[
+        "connection",
+        "add",
+        "type",
+        "vpn",
+        "vpn-type",
+        "l2tp",
+        "con-name",
+        name,
+        "connection.autoconnect",
+        "no",
+        "vpn.data",
+        &data,
+        "vpn.secrets",
+        &secrets,
+    ])
+    .map(|_| ())
+}
+
 /// Cria a VPN PPTP (desligada, sem conexão automática) com a senha salva.
 fn create_pptp(name: &str, server: &str, user: &str, password: &str, mppe: bool) -> Result<(), String> {
     let data = pptp_data(server, user, mppe)?;
@@ -724,10 +771,10 @@ fn import_openvpn(path: &str) -> Result<(String, bool), String> {
     Ok((name, needs_login))
 }
 
-/// Grava usuário e senha numa VPN (OpenVPN usa `username`, PPTP `user`).
+/// Grava usuário e senha numa VPN (OpenVPN usa `username`, PPTP e L2TP `user`).
 fn set_login(name: &str, user: &str, password: &str) -> Result<(), String> {
     let service = nm(&["-g", "vpn.service-type", "connection", "show", "id", name]).unwrap_or_default();
-    let key = if vpn_label(service.trim()) == "PPTP" { "user" } else { "username" };
+    let key = if matches!(vpn_label(service.trim()), "PPTP" | "L2TP") { "user" } else { "username" };
     nm(&[
         "connection",
         "modify",
@@ -861,6 +908,7 @@ pub fn install(ui: &AppWindow, mode: Mode) -> Option<Timer> {
             || std::path::Path::new("/usr/lib/NetworkManager/VPN/nm-openvpn-service.name").exists(),
     );
     d.set_pptp_available(std::path::Path::new("/usr/lib/NetworkManager/VPN/nm-pptp-service.name").exists());
+    d.set_l2tp_available(std::path::Path::new("/usr/lib/NetworkManager/VPN/nm-l2tp-service.name").exists());
 
     // --- Detalhes da conexão e IP ---
     let weak = ui.as_weak();
@@ -1182,6 +1230,29 @@ pub fn install(ui: &AppWindow, mode: Mode) -> Option<Timer> {
     });
 
     let weak = ui.as_weak();
+    d.on_vpn_add_l2tp(move |name, server, user, password, psk| {
+        let name = name.trim().to_string();
+        let (server, user, password, psk) = (server.to_string(), user.to_string(), password.to_string(), psk.to_string());
+        background(
+            &weak,
+            move || {
+                if name.is_empty() {
+                    return Err(tr("Give the VPN a name.", "Dê um nome à VPN.").into());
+                }
+                create_l2tp(&name, &server, &user, &password, &psk)?;
+                Ok(tr("VPN added.", "VPN adicionada.").to_string())
+            },
+            |d, r| match r {
+                Ok(msg) => {
+                    d.set_vpn_form(0);
+                    d.set_vpn_message(msg.into());
+                }
+                Err(e) => d.set_vpn_message(e.into()),
+            },
+        );
+    });
+
+    let weak = ui.as_weak();
     d.on_wg_generate_key(move || {
         let Some(ui) = weak.upgrade() else { return };
         let d = ui.global::<Device>();
@@ -1382,5 +1453,16 @@ mod tests {
         assert_eq!(pptp_data("1.2.3.4", "a,b", false).unwrap(), r"gateway=1.2.3.4, user=a\,b, password-flags=0");
         assert!(pptp_data("", "tiago", true).is_err());
         assert!(pptp_data("1.2.3.4", " ", true).is_err());
+    }
+
+    #[test]
+    fn vpn_l2tp() {
+        assert_eq!(vpn_label("org.freedesktop.NetworkManager.l2tp"), "L2TP");
+        assert_eq!(
+            l2tp_data("casa.tplinkdns.com", "tiago", true).unwrap(),
+            "gateway=casa.tplinkdns.com, user=tiago, password-flags=0, ipsec-enabled=yes, ipsec-psk-flags=0"
+        );
+        assert_eq!(l2tp_data("1.2.3.4", "tiago", false).unwrap(), "gateway=1.2.3.4, user=tiago, password-flags=0");
+        assert!(l2tp_data("1.2.3.4 x", "tiago", true).is_err());
     }
 }

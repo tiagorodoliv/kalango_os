@@ -101,6 +101,7 @@ nm-connection-editor
 # wireguard-tools gera as chaves e o zenity abre a janela de escolher arquivo
 network-manager-openvpn
 network-manager-pptp
+network-manager-l2tp
 wireguard-tools
 zenity
 # gdbus: cria a conexão WireGuard pelo D-Bus (o nmcli import já a ligaria)

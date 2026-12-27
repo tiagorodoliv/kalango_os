@@ -292,6 +292,9 @@ fn main() {
         d.set_vpn_form(3);
         d.set_pptp_available(true);
         save(&window, &out.join("config_rede_pptp.png"));
+        d.set_vpn_form(4);
+        d.set_l2tp_available(true);
+        save(&window, &out.join("config_rede_l2tp.png"));
         d.set_vpn_form(0);
         d.set_network_available(false);
         ui.set_settings_page(2);
