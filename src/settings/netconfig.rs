@@ -554,29 +554,50 @@ pub fn detail_rows(d: &ConnDetails) -> Vec<(String, String)> {
     rows
 }
 
-/// Conexão salva: nome, tipo e se está ativa.
-pub type SavedConnection = (String, String, bool);
+/// Conexão salva: nome, tipo, se está ativa e UUID.
+pub type SavedConnection = (String, String, bool, String);
 
-/// Conexões de `nmcli -t -f NAME,TYPE,ACTIVE connection show`: as de rede
-/// (cabo e Wi-Fi) e as VPNs.
+/// Campos do `nmcli -t -f ... connection show` que o [`parse_connections`] lê.
+pub const CONNECTION_FIELDS: &str = "NAME,UUID,TYPE,ACTIVE";
+
+/// Conexões de `nmcli -t -f NAME,UUID,TYPE,ACTIVE connection show`: as de
+/// rede (cabo e Wi-Fi) e as VPNs. O UUID é o que identifica a conexão: duas
+/// podem ter o mesmo nome (e aí `id NOME` pega as duas).
 pub fn parse_connections(text: &str) -> (Vec<SavedConnection>, Vec<SavedConnection>) {
     let mut nets = Vec::new();
     let mut vpns = Vec::new();
     for line in text.lines() {
         let f = split_terse(line);
-        if f.len() < 3 {
+        if f.len() < 4 {
             continue;
         }
-        let active = f[2] == "yes";
-        match f[1].as_str() {
-            "802-11-wireless" => nets.push((f[0].clone(), "wifi".to_string(), active)),
-            "802-3-ethernet" => nets.push((f[0].clone(), "ethernet".to_string(), active)),
-            "vpn" => vpns.push((f[0].clone(), "OpenVPN".to_string(), active)),
-            "wireguard" => vpns.push((f[0].clone(), "WireGuard".to_string(), active)),
+        let (name, uuid, active) = (f[0].clone(), f[1].clone(), f[3] == "yes");
+        match f[2].as_str() {
+            "802-11-wireless" => nets.push((name, "wifi".to_string(), active, uuid)),
+            "802-3-ethernet" => nets.push((name, "ethernet".to_string(), active, uuid)),
+            "vpn" => vpns.push((name, "OpenVPN".to_string(), active, uuid)),
+            "wireguard" => vpns.push((name, "WireGuard".to_string(), active, uuid)),
             _ => {}
         }
     }
     (nets, vpns)
+}
+
+/// Argumentos do `nmcli` para apontar uma conexão: `uuid X` quando o valor
+/// é um UUID (VPNs da lista), senão `id X` (nome).
+pub fn nm_ref(value: &str) -> [&str; 2] {
+    let is_uuid = value.len() == 36 && value.chars().all(|c| c.is_ascii_hexdigit() || c == '-') && value.matches('-').count() == 4;
+    [if is_uuid { "uuid" } else { "id" }, value]
+}
+
+/// Recusa criar uma conexão com o nome de outra já salva (com dois nomes
+/// iguais a lista não diferencia e `id NOME` age nas duas).
+fn ensure_new_name(name: &str) -> Result<(), String> {
+    let names = nm(&["-g", "NAME", "connection", "show"]).unwrap_or_default();
+    if names.lines().any(|l| l.replace("\\:", ":") == name) {
+        return Err(tr("There is already a connection with this name. Choose another one.", "Já existe uma conexão com esse nome. Escolha outro.").into());
+    }
+    Ok(())
 }
 
 /// Nome do tipo de VPN mostrado na lista, pelo `vpn.service-type` do
@@ -638,6 +659,7 @@ fn create_l2tp(name: &str, server: &str, user: &str, password: &str, psk: &str) 
         return Err(tr("The pre-shared key has an invalid character.", "A chave pré-compartilhada tem um caractere inválido.").into());
     }
     let data = l2tp_data(server, user, !psk.is_empty())?;
+    ensure_new_name(name)?;
     let mut secrets = format!("password={}", nm_escape(password));
     if !psk.is_empty() {
         secrets.push_str(&format!(", ipsec-psk={}", nm_escape(psk)));
@@ -664,6 +686,7 @@ fn create_l2tp(name: &str, server: &str, user: &str, password: &str, psk: &str) 
 /// Cria a VPN PPTP (desligada, sem conexão automática) com a senha salva.
 fn create_pptp(name: &str, server: &str, user: &str, password: &str, mppe: bool) -> Result<(), String> {
     let data = pptp_data(server, user, mppe)?;
+    ensure_new_name(name)?;
     nm(&[
         "connection",
         "add",
@@ -729,6 +752,7 @@ fn run_with_input(program: &str, args: &[&str], input: &str) -> Option<String> {
 
 /// Cria a conexão WireGuard (desligada) e põe o DNS.
 fn create_wireguard(name: &str, cfg: &WgConfig) -> Result<(), String> {
+    ensure_new_name(name)?;
     run(
         "gdbus",
         &[
@@ -816,32 +840,32 @@ fn background(weak: &Weak<AppWindow>, work: impl FnOnce() -> Result<String, Stri
 }
 
 thread_local! {
-    /// Tipo de cada VPN "vpn" já consultado (nome → "OpenVPN", "PPTP"...).
+    /// Tipo de cada VPN "vpn" já consultado (UUID → "OpenVPN", "PPTP"...).
     static VPN_KINDS: std::cell::RefCell<std::collections::HashMap<String, String>> = Default::default();
 }
 
 /// Relê as conexões salvas (rápido: um `nmcli`).
 fn refresh(ui: &AppWindow) {
     let d = ui.global::<Device>();
-    let Ok(text) = nm(&["-t", "-f", "NAME,TYPE,ACTIVE", "connection", "show"]) else {
+    let Ok(text) = nm(&["-t", "-f", CONNECTION_FIELDS, "connection", "show"]) else {
         return;
     };
     let (nets, vpns) = parse_connections(&text);
     let nets: Vec<NetConnection> = nets
         .into_iter()
-        .map(|(name, kind, active)| NetConnection { name: name.into(), kind: kind.into(), active })
+        .map(|(name, kind, active, _)| NetConnection { name: name.into(), kind: kind.into(), active })
         .collect();
     let vpns: Vec<VpnConnection> = vpns
         .into_iter()
-        .map(|(name, kind, active)| {
+        .map(|(name, kind, active, uuid)| {
             // "vpn" pode ser OpenVPN, PPTP...: o tipo vem do service-type,
-            // lido uma vez por nome (a lista é relida a cada 3 s).
+            // lido uma vez por conexão (a lista é relida a cada 3 s).
             let kind = if kind == "OpenVPN" {
                 VPN_KINDS.with(|k| {
                     k.borrow_mut()
-                        .entry(name.clone())
+                        .entry(uuid.clone())
                         .or_insert_with(|| {
-                            let service = nm(&["-g", "vpn.service-type", "connection", "show", "id", &name]).unwrap_or_default();
+                            let service = nm(&["-g", "vpn.service-type", "connection", "show", "uuid", &uuid]).unwrap_or_default();
                             vpn_label(service.trim()).to_string()
                         })
                         .clone()
@@ -849,7 +873,7 @@ fn refresh(ui: &AppWindow) {
             } else {
                 kind
             };
-            VpnConnection { name: name.into(), kind: kind.into(), active }
+            VpnConnection { name: name.into(), kind: kind.into(), active, uuid: uuid.into() }
         })
         .collect();
     d.set_connections(ModelRc::from(Rc::new(VecModel::from(nets))));
@@ -1040,21 +1064,31 @@ pub fn install(ui: &AppWindow, mode: Mode) -> Option<Timer> {
 
     // --- VPN: ligar, desligar, remover ---
     let weak = ui.as_weak();
-    d.on_vpn_set(move |name, on| {
+    d.on_vpn_set(move |uuid, on| {
         if let Some(ui) = weak.upgrade() {
             let d = ui.global::<Device>();
-            d.set_vpn_busy(name.clone());
+            d.set_vpn_busy(uuid.clone());
             d.set_vpn_message(SharedString::new());
         }
-        let name = name.to_string();
-        let login_name = name.clone();
+        let uuid = uuid.to_string();
         background(
             &weak,
-            move || nm(&["connection", if on { "up" } else { "down" }, "id", &name]),
+            move || {
+                let [k, v] = nm_ref(&uuid);
+                nm(&["connection", if on { "up" } else { "down" }, k, v]).map_err(|e| {
+                    // Falta de senha: devolve o nome para o pedido de login.
+                    if e.contains("secrets") || e.contains("Secrets") {
+                        let name = nm(&["-g", "connection.id", "connection", "show", k, v]).unwrap_or_default();
+                        format!("login:{}", name.trim())
+                    } else {
+                        e
+                    }
+                })
+            },
             move |d, r| {
                 d.set_vpn_busy(SharedString::new());
                 if let Err(e) = r {
-                    let e = if e.contains("secrets") || e.contains("Secrets") {
+                    let e = if let Some(login_name) = e.strip_prefix("login:") {
                         // Abre o pedido de usuário e senha desta VPN.
                         d.set_vpn_login_for(login_name.into());
                         tr("The VPN needs a username and password.", "A VPN precisa de usuário e senha.").to_string()
@@ -1068,11 +1102,14 @@ pub fn install(ui: &AppWindow, mode: Mode) -> Option<Timer> {
     });
 
     let weak = ui.as_weak();
-    d.on_vpn_remove(move |name| {
-        let name = name.to_string();
+    d.on_vpn_remove(move |uuid| {
+        let uuid = uuid.to_string();
         background(
             &weak,
-            move || nm(&["connection", "delete", "id", &name]),
+            move || {
+                let [k, v] = nm_ref(&uuid);
+                nm(&["connection", "delete", k, v])
+            },
             |d, r| {
                 if let Err(e) = r {
                     d.set_vpn_message(e.into());
@@ -1145,6 +1182,7 @@ pub fn install(ui: &AppWindow, mode: Mode) -> Option<Timer> {
                     return Err(tr("Give the VPN a name.", "Dê um nome à VPN.").into());
                 }
                 let text = build_ovpn(&server, &port, tcp, auth, &ca, &cert, &key)?;
+                ensure_new_name(&name)?;
                 let dir = vpn_dir().ok_or("HOME")?;
                 fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
                 let file = dir.join(format!("{}.ovpn", interface_name(&name)));
@@ -1434,11 +1472,19 @@ mod tests {
     #[test]
     fn separa_conexoes_e_vpns() {
         let (nets, vpns) = parse_connections(
-            "Cats:802-11-wireless:yes\nlo:loopback:yes\nWired connection 1:802-3-ethernet:no\nTrabalho:vpn:no\ncasa:wireguard:yes\n",
+            "Cats:u1:802-11-wireless:yes\nlo:u2:loopback:yes\nWired connection 1:u3:802-3-ethernet:no\nTrabalho:u4:vpn:no\ncasa:u5:wireguard:yes\n",
         );
         assert_eq!(nets.len(), 2);
-        assert_eq!(nets[1], ("Wired connection 1".to_string(), "ethernet".to_string(), false));
-        assert_eq!(vpns, vec![("Trabalho".to_string(), "OpenVPN".to_string(), false), ("casa".to_string(), "WireGuard".to_string(), true)]);
+        assert_eq!(nets[1], ("Wired connection 1".to_string(), "ethernet".to_string(), false, "u3".to_string()));
+        assert_eq!(
+            vpns,
+            vec![
+                ("Trabalho".to_string(), "OpenVPN".to_string(), false, "u4".to_string()),
+                ("casa".to_string(), "WireGuard".to_string(), true, "u5".to_string())
+            ]
+        );
+        assert_eq!(nm_ref("126529c1-d623-434e-a777-4f5cd7c29fc9"), ["uuid", "126529c1-d623-434e-a777-4f5cd7c29fc9"]);
+        assert_eq!(nm_ref("Vila Verde"), ["id", "Vila Verde"]);
     }
 
     #[test]

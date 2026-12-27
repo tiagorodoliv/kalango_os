@@ -706,7 +706,7 @@ fn read_snapshot(scan: Scan) -> Snapshot {
             }
         }
         // Um nmcli só: redes Wi-Fi salvas, conexões de cabo e VPNs.
-        if let Some(text) = output("nmcli", &["-t", "-f", "NAME,TYPE,ACTIVE", "connection", "show"]) {
+        if let Some(text) = output("nmcli", &["-t", "-f", crate::settings::netconfig::CONNECTION_FIELDS, "connection", "show"]) {
             s.saved = parse_saved_wifi(&text);
             s.connections = Some(crate::settings::netconfig::parse_connections(&text));
         }
@@ -999,14 +999,15 @@ fn apply(ui: &AppWindow, s: Snapshot, hold_volume: bool, rescan: bool) {
     if let Some((nets, vpns)) = s.connections {
         let nets: Vec<NetConnection> = nets
             .into_iter()
-            .map(|(name, kind, active)| NetConnection { name: name.into(), kind: kind.into(), active })
+            .map(|(name, kind, active, _)| NetConnection { name: name.into(), kind: kind.into(), active })
             .collect();
         let vpns: Vec<VpnConnection> = vpns
             .into_iter()
-            .map(|(name, kind, active)| VpnConnection { name: name.into(), kind: kind.into(), active })
+            .map(|(name, kind, active, uuid)| VpnConnection { name: name.into(), kind: kind.into(), active, uuid: uuid.into() })
             .collect();
         d.set_connections(ModelRc::from(Rc::new(VecModel::from(nets))));
         d.set_vpn_active(vpns.iter().find(|v| v.active).map(|v| v.name.clone()).unwrap_or_default());
+        d.set_vpn_active_id(vpns.iter().find(|v| v.active).map(|v| v.uuid.clone()).unwrap_or_default());
         d.set_vpns(ModelRc::from(Rc::new(VecModel::from(vpns))));
     }
     let active = s.networks.iter().find(|n| n.active).map(|n| n.ssid.clone()).unwrap_or_default();
@@ -1312,7 +1313,8 @@ pub fn install(ui: &AppWindow, mode: Mode) -> Option<Timer> {
             let weak = weak.clone();
             let shared = shared.clone();
             std::thread::spawn(move || {
-                let ok = output("nmcli", &["connection", if on { "up" } else { "down" }, "id", &name]).is_some();
+                let [k, v] = crate::settings::netconfig::nm_ref(&name);
+                let ok = output("nmcli", &["connection", if on { "up" } else { "down" }, k, v]).is_some();
                 if !ok && on {
                     let msg = format!("{} {name}", tr("Could not connect:", "Não foi possível conectar:"));
                     let w = weak.clone();

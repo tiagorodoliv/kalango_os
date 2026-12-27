@@ -101,6 +101,7 @@ nm-connection-editor
 # wireguard-tools gera as chaves e o zenity abre a janela de escolher arquivo
 network-manager-openvpn
 network-manager-pptp
+xl2tpd
 network-manager-l2tp
 wireguard-tools
 zenity

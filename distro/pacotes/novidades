@@ -1,8 +1,11 @@
 # Novidades da próxima versão do kalango-shell. O gerar-deb.sh as põe na
 # descrição do pacote e a página Configurações → Atualizações as mostra antes
-# de instalar. Uma linha curta por novidade, embaixo de [pt] e de [en]
+# de instalar. Uma linha curta por novidade, embaixo de [pt] e de VPNs com o mesmo nome não se misturam mais ao ligar
+[en]
 # (cada marcador sozinho na linha).
 [pt]
 VPN L2TP/IPsec (roteadores TP-Link e outros) em Configurações → Rede, com usuário, senha e chave pré-compartilhada
+VPNs com o mesmo nome não se misturam mais ao ligar
 [en]
 L2TP/IPsec VPN (TP-Link and other routers) in Settings → Network, with username, password and pre-shared key
+VPNs with the same name no longer get mixed up when connecting

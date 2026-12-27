@@ -144,7 +144,7 @@ Maintainer: KalangOS <repo@kalangos.org>
 Section: x11
 Priority: optional
 Depends: labwc, libc6, foot, zsh, zsh-autosuggestions, zsh-syntax-highlighting, fonts-droid-fallback, grim, wf-recorder, wl-clipboard, ufw, playerctl, brightnessctl, wtype, ptyxis, accountsservice, libglib2.0-bin, systemd-timesyncd | time-daemon, kalango-papeis-de-parede
-Recommends: sound-theme-freedesktop, steam-devices, shotwell, celluloid, lollypop, network-manager-pptp, network-manager-l2tp
+Recommends: sound-theme-freedesktop, steam-devices, shotwell, celluloid, lollypop, network-manager-pptp, xl2tpd, network-manager-l2tp
 Installed-Size: $(du -sk "$P/usr" | cut -f1)
 Homepage: https://github.com/tiagorodoliv/kalango_os
 Description: Interface do KalangOS (barra, dock, menu e Configurações)

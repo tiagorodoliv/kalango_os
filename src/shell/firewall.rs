@@ -36,8 +36,9 @@ pub struct Listener {
 }
 
 /// Portas UDP de serviços do próprio sistema que não pedem nada (DHCP, hora,
-/// NetBIOS, SSDP, WS-Discovery, mDNS e LLMNR).
-const UDP_SYSTEM: &[u16] = &[67, 68, 123, 137, 138, 546, 547, 1900, 3702, 5353, 5355];
+/// NetBIOS, SSDP, VPN L2TP e IPsec (o xl2tpd escuta na 1701 durante a VPN),
+/// WS-Discovery, mDNS e LLMNR).
+const UDP_SYSTEM: &[u16] = &[67, 68, 123, 137, 138, 500, 546, 547, 1701, 1900, 3702, 4500, 5353, 5355];
 
 /// Lê `/proc/net/tcp*` (estado `0A`, em escuta) ou, com `udp`,
 /// `/proc/net/udp*` (sem destino: recebe de qualquer um), fora do loopback.

@@ -107,9 +107,12 @@ export struct NetConnection {
 /// Uma VPN salva no NetworkManager.
 export struct VpnConnection {
     name: string,
-    /// "OpenVPN" ou "WireGuard".
+    /// "OpenVPN", "WireGuard", "PPTP", "L2TP"...
     kind: string,
     active: bool,
+    /// UUID no NetworkManager: é por ele que se liga, desliga e remove
+    /// (duas VPNs podem ter o mesmo nome).
+    uuid: string,
 }
 
 /// Um aparelho Bluetooth (`src/settings/bluetooth.rs`).
@@ -190,7 +193,7 @@ export global Device {
     /// Liga/desliga a placa cabeada (bloco "Cabeada" do painel rápido).
     callback set-wired(bool);
     /// Ativa ou desativa uma conexão salva (cabo ou VPN) pelo nome.
-    callback connection-set(string /* nome */, bool /* ligar */);
+    callback connection-set(string /* nome ou uuid */, bool /* ligar */);
     /// Conectando ou procurando redes.
     in property <bool> network-busy: false;
     /// Resultado da última ação ("Conectado a Casa", "Senha incorreta"...).
@@ -249,15 +252,17 @@ export global Device {
     in property <[VpnConnection]> vpns: [];
     /// VPN ligada agora ("" = nenhuma), para o bloco do painel rápido.
     in property <string> vpn-active: "";
-    /// VPN ligando/desligando ("" = nenhuma).
+    /// UUID da VPN ligada ("" = nenhuma).
+    in property <string> vpn-active-id: "";
+    /// UUID da VPN ligando/desligando ("" = nenhuma).
     in property <string> vpn-busy: "";
     in-out property <string> vpn-message: "";
     /// Formulário aberto: 0 = nenhum, 1 = OpenVPN, 2 = WireGuard, 3 = PPTP, 4 = L2TP/IPsec.
     in-out property <int> vpn-form: 0;
     /// VPN importada que pede usuário e senha ("" = nenhuma).
     in-out property <string> vpn-login-for: "";
-    callback vpn-set(string /* nome */, bool /* ligar */);
-    callback vpn-remove(string);
+    callback vpn-set(string /* uuid */, bool /* ligar */);
+    callback vpn-remove(string /* uuid */);
     /// Escolhe um arquivo .ovpn ou .conf (WireGuard) e importa.
     callback vpn-import();
     callback vpn-set-login(string /* nome */, string /* usuário */, string /* senha */);

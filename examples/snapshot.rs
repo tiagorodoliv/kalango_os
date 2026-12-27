@@ -240,14 +240,14 @@ fn main() {
         d.set_network_status("Conectado ao Wi-Fi Casa".into());
         d.set_wifi_enabled(false);
         let conns = vec![
-            kalango_os::NetConnection { name: "Casa".into(), kind: "wifi".into(), active: true },
-            kalango_os::NetConnection { name: "Wired connection 1".into(), kind: "ethernet".into(), active: false },
+            kalango_os::NetConnection { name: "Casa".into(), kind: "wifi".into(), active: true, uuid: "".into() },
+            kalango_os::NetConnection { name: "Wired connection 1".into(), kind: "ethernet".into(), active: false, uuid: "".into() },
         ];
         d.set_connections(slint::ModelRc::new(slint::VecModel::from(conns)));
         let vpns = vec![
-            kalango_os::VpnConnection { name: "Trabalho".into(), kind: "OpenVPN".into(), active: true },
-            kalango_os::VpnConnection { name: "casa-wg".into(), kind: "WireGuard".into(), active: false },
-            kalango_os::VpnConnection { name: "Roteador TP-Link".into(), kind: "PPTP".into(), active: false },
+            kalango_os::VpnConnection { name: "Trabalho".into(), kind: "OpenVPN".into(), active: true, uuid: "".into() },
+            kalango_os::VpnConnection { name: "casa-wg".into(), kind: "WireGuard".into(), active: false, uuid: "".into() },
+            kalango_os::VpnConnection { name: "Roteador TP-Link".into(), kind: "PPTP".into(), active: false, uuid: "".into() },
         ];
         d.set_vpns(slint::ModelRc::new(slint::VecModel::from(vpns)));
         d.set_vpn_available(true);

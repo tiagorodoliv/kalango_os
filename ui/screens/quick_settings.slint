@@ -333,9 +333,9 @@ export component QuickSettings inherits Rectangle {
         } else if (k == "vpn") {
             // Liga a primeira VPN salva ou desliga a que está ligada.
             if (Device.vpn-active != "") {
-                Device.connection-set(Device.vpn-active, false);
+                Device.connection-set(Device.vpn-active-id, false);
             } else if (Device.vpns.length > 0) {
-                Device.connection-set(Device.vpns[0].name, true);
+                Device.connection-set(Device.vpns[0].uuid, true);
             }
         } else if (k == "bt") {
             Device.bt-powered = !Device.bt-powered;
@@ -670,7 +670,7 @@ export component QuickSettings inherits Rectangle {
                             name: v.name;
                             detail: v.kind;
                             active: v.active;
-                            clicked => { Device.connection-set(v.name, !v.active); }
+                            clicked => { Device.connection-set(v.uuid, !v.active); }
                         }
                     }
                 }
