@@ -29,7 +29,7 @@ use slint::platform::software_renderer::{MinimalSoftwareWindow, PremultipliedRgb
 use slint::platform::{PointerEventButton, WindowEvent};
 use slint::{ComponentHandle, LogicalPosition};
 use wayland_client::protocol::{wl_buffer, wl_compositor, wl_pointer, wl_registry, wl_seat, wl_shm, wl_shm_pool, wl_surface};
-use wayland_client::{delegate_noop, Connection, Dispatch, EventQueue, QueueHandle, WEnum};
+use wayland_client::{delegate_noop, Connection, Dispatch, EventQueue, Proxy, QueueHandle, WEnum};
 use wayland_protocols::wp::cursor_shape::v1::client::{wp_cursor_shape_device_v1, wp_cursor_shape_manager_v1};
 use wayland_protocols_wlr::layer_shell::v1::client::{zwlr_layer_shell_v1, zwlr_layer_surface_v1};
 
@@ -110,6 +110,20 @@ impl Dispatch<wl_seat::WlSeat, ()> for Wl {
                     state.cursor_device = Some(manager.get_pointer(&pointer, qh, ()));
                 }
                 state.pointer = Some(pointer);
+            } else if !caps.contains(wl_seat::Capability::Pointer) {
+                // O último mouse saiu (USB tirado, mouse virtual do celular): o
+                // ponteiro antigo não serve quando outro aparecer.
+                if let Some(device) = state.cursor_device.take() {
+                    device.destroy();
+                }
+                if let Some(pointer) = state.pointer.take() {
+                    if pointer.version() >= 3 {
+                        pointer.release();
+                    }
+                }
+                if std::mem::take(&mut state.inside) {
+                    state.events.push(PointerEvent::Leave);
+                }
             }
         }
     }
@@ -320,6 +334,13 @@ impl Popup {
         }
         apply_look(&self.view);
         self.view.global::<Notifications>().set_items(super::items_model(list));
+        // O Slint só cria os itens da lista ao tratar um evento ou ao desenhar: sem
+        // isto a altura lida seria a da lista anterior (0 no primeiro balão).
+        self.window.dispatch_event(if self.wl.inside {
+            WindowEvent::PointerMoved { position: self.position }
+        } else {
+            WindowEvent::PointerExited
+        });
         let height = (self.view.get_content_height().ceil() as u32).clamp(1, MAX_H);
         let overlay = list.iter().any(|n| n.critical);
         let qh = self.queue.handle();

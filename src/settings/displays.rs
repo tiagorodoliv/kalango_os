@@ -49,6 +49,9 @@ impl VideoMode {
 
     /// Valor de `--mode` ("1440x900@59.887001Hz").
     pub fn arg(&self) -> String {
+        if self.refresh.is_empty() {
+            return format!("{}x{}", self.width, self.height);
+        }
         format!("{}x{}@{}Hz", self.width, self.height, self.refresh)
     }
 }
@@ -133,11 +136,12 @@ pub fn parse(text: &str) -> Vec<Output> {
     outputs
 }
 
-/// Lê uma linha de modo: "1440x900 px, 59.887001 Hz (preferred, current)".
+/// Lê uma linha de modo: "1440x900 px, 59.887001 Hz (preferred, current)". Tela
+/// virtual vem sem a taxa ("1600x900 px (current)"): ela fica vazia.
 fn parse_mode(line: &str) -> Option<VideoMode> {
-    let (size, rest) = line.split_once(" px, ")?;
+    let (size, rest) = line.split_once(" px")?;
     let (w, h) = size.split_once('x')?;
-    let (refresh, flags) = rest.split_once(" Hz").unwrap_or((rest, ""));
+    let (refresh, flags) = rest.strip_prefix(", ").and_then(|r| r.split_once(" Hz")).unwrap_or(("", rest));
     Some(VideoMode {
         width: w.trim().parse().ok()?,
         height: h.trim().parse().ok()?,
@@ -999,6 +1003,15 @@ HDMI-A-1 "Dell Inc. DELL P2419H (HDMI-A-1)"
         assert!(!restore_line(text, "HDMI-A-1", None).contains("HDMI-A-1 escala"));
         assert_eq!(config_line(text, "eDP-1").as_deref(), Some("eDP-1 escala=1 rotacao=normal posicao=2560,0 ativo=sim"));
         assert_eq!(config_line(text, "DP-2"), None);
+    }
+
+    #[test]
+    fn modo_sem_a_taxa() {
+        let outs = parse("HEADLESS-1 \"Headless output 1\"\n  Enabled: yes\n  Modes:\n    1600x900 px (current)\n  Scale: 1.000000\n");
+        let mode = &outs[0].modes[0];
+        assert!(mode.current && mode.refresh.is_empty());
+        assert_eq!(outs[0].logical_size(), (1600, 900));
+        assert_eq!(parse_mode("1440x900 px, 59.887001 Hz (preferred, current)").unwrap().refresh, "59.887001");
     }
 
     #[test]
