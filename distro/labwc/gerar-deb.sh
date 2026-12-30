@@ -4,7 +4,8 @@
 # O labwc do trixie (0.8.3-1) não avisa ninguém quando uma janela é encaixada
 # arrastando; o kalango-snap-hook.patch faz ele rodar o $LABWC_SNAP_HOOK
 # (exportado pelo kalango-session) para o shell mostrar as outras janelas no
-# lado livre (src/shell/snap_assist.rs). Versão = a do Debian + "+kalangoN":
+# lado livre (src/shell/snap_assist.rs). O kalango-axis-source.patch impede que
+# rolagens de origens diferentes no mesmo quadro derrubem a sessão. Versão = a do Debian + "+kalangoN":
 # maior que a do Debian, então o apt dos sistemas instalados troca sozinho.
 #
 # Uso:  distro/labwc/gerar-deb.sh     (pede sudo; usa o builder do build.sh)
@@ -17,7 +18,7 @@ set -eu
 
 # Versão do Debian que recebe os patches e revisão dos nossos patches.
 DEBIAN_VERSAO=0.8.3-1
-KALANGO_LABWC_REV=1
+KALANGO_LABWC_REV=2
 VERSAO="${DEBIAN_VERSAO}+kalango${KALANGO_LABWC_REV}"
 
 DISTRO=$(cd "$(dirname "$0")/.." && pwd)
@@ -81,7 +82,7 @@ env -i HOME=/root LANG=C.UTF-8 TERM="${TERM:-xterm}" \
 		QUILT_PATCHES=debian/patches quilt push -a -q
 		DEBEMAIL="repo@kalangos.org" DEBFULLNAME="KalangOS" \
 			dch --newversion "$VERSAO" --distribution trixie --force-distribution \
-			"Patches do KalangOS: \$LABWC_SNAP_HOOK depois de encaixar uma janela arrastando."
+			"Patches do KalangOS: \$LABWC_SNAP_HOOK depois de encaixar uma janela arrastando; rolagem de origens misturadas não derruba mais a sessão."
 		DEB_BUILD_OPTIONS="noddebs nocheck" dpkg-buildpackage -b -us -uc -j"$(nproc)"
 	'
 

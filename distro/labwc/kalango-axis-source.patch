@@ -1,0 +1,28 @@
+Description: Do not abort when scroll events mix axis sources
+ wlr_seat_pointer_send_axis() asserts that every axis event between two frame
+ events has the same source. A pointer that breaks this rule (a virtual
+ pointer scrolling diagonally, for example) killed labwc and, with it, the
+ whole session. Send the pending frame before an event from another source.
+Author: KalangOS <https://kalangos.org>
+Forwarded: no
+Last-Update: 2026-12-30
+
+--- a/src/input/cursor.c
++++ b/src/input/cursor.c
+@@ -1378,6 +1378,16 @@
+ 		cursor_update_common(server, &ctx, event->time_msec,
+ 			/*cursor_has_moved*/ false, &sx, &sy);
+ 
++		/*
++		 * KalangOS: wlroots aborts if two scroll events with different
++		 * sources reach a client before a frame event. Close the
++		 * pending frame first instead of losing the whole session.
++		 */
++		if (seat->seat->pointer_state.sent_axis_source
++				&& seat->seat->pointer_state.cached_axis_source != event->source) {
++			wlr_seat_pointer_send_frame(seat->seat);
++		}
++
+ 		/* Notify the client with pointer focus of the axis event. */
+ 		wlr_seat_pointer_notify_axis(seat->seat, event->time_msec,
+ 			event->orientation, scroll_factor * event->delta,
