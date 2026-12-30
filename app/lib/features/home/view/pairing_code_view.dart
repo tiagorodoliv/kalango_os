@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/theme.dart';
 import '../../../core/strings.dart';
 import '../../../data/repositories/link_repository.dart';
 
@@ -28,7 +29,7 @@ class PairingCodeView extends StatelessWidget {
               child: Text(
                 '${code.substring(0, 3)} ${code.substring(3)}',
                 style: theme.textTheme.displayMedium
-                    ?.copyWith(color: theme.colorScheme.primary, fontFamily: 'monospace'),
+                    ?.copyWith(color: theme.colorScheme.primary, fontFamily: monoFont),
               ),
             ),
             const SizedBox(height: 24),

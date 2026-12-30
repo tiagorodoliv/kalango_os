@@ -1,6 +1,10 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Cores do KalangOS (as de `ui/theme.slint`).
+/// Fonte dos números de pareamento, como no terminal e no relógio do KalangOS.
+const monoFont = 'JetBrains Mono';
+
+/// Cores e fontes do KalangOS (as de `ui/theme.slint`).
 ThemeData linkTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
   const accent = Color(0xff3dd6f5);
@@ -19,7 +23,25 @@ ThemeData linkTheme(Brightness brightness) {
   );
   return ThemeData(
     colorScheme: scheme,
+    fontFamily: 'Inter',
     scaffoldBackgroundColor: scheme.surface,
+    appBarTheme: AppBarTheme(
+      backgroundColor: scheme.surface,
+      scrolledUnderElevation: 0,
+      titleTextStyle: TextStyle(
+        fontFamily: 'Inter',
+        fontSize: 20,
+        fontWeight: FontWeight.w600,
+        color: scheme.onSurface,
+      ),
+      // Sem isto o sistema põe uma faixa clara atrás da barra de gestos.
+      systemOverlayStyle: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(
+        statusBarColor: Colors.transparent,
+        systemNavigationBarColor: scheme.surface,
+        systemNavigationBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+        systemNavigationBarContrastEnforced: false,
+      ),
+    ),
     cardTheme: CardThemeData(
       color: panel,
       elevation: 0,

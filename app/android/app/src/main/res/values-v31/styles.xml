@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Do Android 12 em diante o sistema mostra o ícone do app nesta cor. -->
+    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowSplashScreenBackground">@color/fundo</item>
+        <item name="android:windowBackground">@color/fundo</item>
+    </style>
+</resources>

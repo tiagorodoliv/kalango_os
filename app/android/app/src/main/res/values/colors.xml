@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fundo do app (o mesmo de lib/app/theme.dart): a abertura não pisca. -->
+    <color name="fundo">#eef1f4</color>
+</resources>

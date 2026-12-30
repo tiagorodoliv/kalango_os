@@ -120,7 +120,15 @@ class _HomeScreenState extends State<HomeScreen> {
         value: _viewModel,
         child: Consumer<HomeViewModel>(
           builder: (context, vm, _) => Scaffold(
-            appBar: AppBar(title: const Text('KalangOS Link')),
+            appBar: AppBar(
+              title: const Row(
+                children: [
+                  _Logo(32),
+                  SizedBox(width: 12),
+                  Text('KalangOS Link'),
+                ],
+              ),
+            ),
             body: SafeArea(
               child: switch (vm) {
                 HomeViewModel(:final pairingCode?) => PairingCodeView(
@@ -192,6 +200,8 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Widget> _connect(ThemeData theme, HomeViewModel vm) => [
         const SizedBox(height: 24),
         if (vm.computers.isEmpty) ...[
+          const Align(alignment: AlignmentDirectional.centerStart, child: _Logo(96)),
+          const SizedBox(height: 24),
           Text(
             tr('Your phone and your computer, together', 'Seu celular e seu computador, juntos'),
             style: theme.textTheme.headlineSmall,
@@ -231,6 +241,23 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ];
+}
+
+/// Ícone do KalangOS (assets/logo).
+class _Logo extends StatelessWidget {
+  const _Logo(this.size);
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Image.asset(
+        'assets/icon.png',
+        width: size,
+        height: size,
+        filterQuality: FilterQuality.medium,
+        // O nome já está escrito ao lado.
+        excludeFromSemantics: true,
+      );
 }
 
 class _AddressDialog extends StatefulWidget {
