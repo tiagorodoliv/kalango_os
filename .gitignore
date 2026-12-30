@@ -1,4 +1,5 @@
 /target
+/link/target
 .DS_Store
 
 # Python
