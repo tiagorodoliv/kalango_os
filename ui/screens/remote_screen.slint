@@ -1,0 +1,194 @@
+// A tela de um celular ou computador ligado a este (`kalango-shell --tela=ID`,
+// src/shell/screen_view.rs). Janela comum, com a moldura do labwc: a imagem e,
+// embaixo, os botões que um celular tem. O mouse e o teclado vão para lá.
+
+import { Icons } from "../icons.slint";
+
+component BarButton inherits Rectangle {
+    in property <color> ink;
+    in property <string> label;
+    callback clicked();
+    width: 64px;
+    height: 36px;
+    border-radius: 8px;
+    background: touch.has-hover ? root.ink.with-alpha(0.12) : transparent;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    @children
+}
+
+export component RemoteScreenWindow inherits Window {
+    in property <string> device-name;
+    in property <bool> phone: true;
+    /// Cor de destaque da Aparência e tema claro.
+    in property <color> accent: #3dd6f5;
+    in property <bool> light: false;
+
+    in property <image> frame;
+    /// Há imagem chegando.
+    in property <bool> live: false;
+    /// Os toques e as teclas valem.
+    in property <bool> control: false;
+    /// O que está acontecendo, sem imagem.
+    in property <string> message;
+    /// Acabou: dá para pedir de novo.
+    in property <bool> ended: false;
+
+    /// 0 apertou, 1 moveu, 2 soltou; posição de 0 a 1.
+    callback touched(int, float, float);
+    callback secondary(float, float);
+    callback scrolled(float, float, float, float);
+    callback key(string, bool);
+    callback navigate(string);
+    callback retry();
+
+    property <color> ink: root.light ? #1b2430 : #e6edf3;
+    property <color> muted: root.light ? #5b6875 : #8b98a5;
+    property <length> bar: root.live && (root.phone || !root.control) ? 48px : 0px;
+    property <length> area-height: root.height - root.bar;
+    property <float> ratio: root.frame.height > 0 ? root.frame.width / root.frame.height : 0.5;
+
+    title: root.device-name;
+    icon: @image-url("../brand/kalango-icon.png");
+    background: root.live ? #000000 : root.light ? #f3f6f9 : #0d1218;
+    preferred-width: 400px;
+    preferred-height: 720px;
+    min-width: 260px;
+    min-height: 260px;
+    default-font-family: "Inter";
+    forward-focus: keys;
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (root.live && root.control) {
+                root.key(event.text, event.modifiers.control);
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    if root.live: picture := Image {
+        x: (root.width - self.width) / 2;
+        y: (root.area-height - self.height) / 2;
+        width: min(root.width, root.area-height * root.ratio);
+        height: min(root.area-height, root.width / root.ratio);
+        source: root.frame;
+        image-fit: fill;
+        image-rendering: smooth;
+        property <bool> dragging: false;
+        function at-x() -> float { return clamp(mouse.mouse-x / self.width, 0, 1); }
+        function at-y() -> float { return clamp(mouse.mouse-y / self.height, 0, 1); }
+
+        mouse := TouchArea {
+            enabled: root.control;
+            pointer-event(event) => {
+                keys.focus();
+                if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                    picture.dragging = true;
+                    root.touched(0, picture.at-x(), picture.at-y());
+                } else if (event.kind == PointerEventKind.move && picture.dragging) {
+                    root.touched(1, picture.at-x(), picture.at-y());
+                } else if (picture.dragging && (event.kind == PointerEventKind.cancel
+                    || (event.kind == PointerEventKind.up && event.button == PointerEventButton.left))) {
+                    picture.dragging = false;
+                    root.touched(2, picture.at-x(), picture.at-y());
+                } else if (event.kind == PointerEventKind.down && event.button == PointerEventButton.right) {
+                    root.secondary(picture.at-x(), picture.at-y());
+                }
+            }
+            scroll-event(event) => {
+                root.scrolled(picture.at-x(), picture.at-y(), event.delta-x / picture.width, event.delta-y / picture.height);
+                return accept;
+            }
+        }
+    }
+
+    if root.bar > 0: Rectangle {
+        y: root.height - self.height;
+        height: root.bar;
+        background: root.light ? #ffffff : #0d1218;
+        if root.control: HorizontalLayout {
+            alignment: center;
+            spacing: 24px;
+            padding-top: 6px;
+            padding-bottom: 6px;
+            BarButton {
+                ink: root.ink;
+                label: @tr("Back");
+                clicked => { root.navigate("back"); keys.focus(); }
+                Image { source: Icons.chevron-left; colorize: root.ink; width: 20px; height: 20px; }
+            }
+            BarButton {
+                ink: root.ink;
+                label: @tr("Home");
+                clicked => { root.navigate("home"); keys.focus(); }
+                Rectangle { width: 16px; height: 16px; border-radius: 8px; border-width: 2px; border-color: root.ink; }
+            }
+            BarButton {
+                ink: root.ink;
+                label: @tr("Recent apps");
+                clicked => { root.navigate("recents"); keys.focus(); }
+                Rectangle { width: 15px; height: 15px; border-radius: 3px; border-width: 2px; border-color: root.ink; }
+            }
+        }
+        if !root.control: Text {
+            width: parent.width - 24px;
+            text: root.phone ? @tr("Only viewing. To control it, turn on control in the app.") : @tr("Only viewing");
+            color: root.muted;
+            font-size: 13px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+
+    if !root.live: VerticalLayout {
+        padding: 28px;
+        alignment: center;
+        spacing: 18px;
+        HorizontalLayout {
+            alignment: center;
+            Image {
+                source: root.phone ? Icons.phone : Icons.monitor;
+                colorize: root.ended ? root.muted : root.accent;
+                width: 44px;
+                height: 44px;
+            }
+        }
+        Text {
+            text: root.message;
+            color: root.ink;
+            font-size: 16px;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+        if root.ended: HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: again.preferred-width + 40px;
+                height: 38px;
+                border-radius: 8px;
+                background: root.accent;
+                accessible-role: button;
+                accessible-label: again.text;
+                accessible-action-default => { root.retry(); }
+                again := Text {
+                    text: @tr("Try again");
+                    color: root.light ? #ffffff : #07090d;
+                    font-size: 14px;
+                    font-weight: 600;
+                }
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.retry(); }
+                }
+            }
+        }
+    }
+}

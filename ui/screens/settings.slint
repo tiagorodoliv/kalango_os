@@ -13,6 +13,7 @@ import {
     PrintersPage,
     TaskbarPage,
 } from "settings_pages.slint";
+import { DevicesPage } from "devices_page.slint";
 
 /// Seção da barra lateral.
 struct Section {
@@ -765,11 +766,12 @@ export component SettingsScreen inherits Rectangle {
         { name: "Firewall", icon: Icons.shield },
         { name: @tr("Notifications"), icon: Icons.bell },
         { name: @tr("Mouse & touchpad"), icon: Icons.mouse },
+        { name: @tr("Devices"), icon: Icons.phone },
     ];
     /// Ordem na barra lateral (índices de `sections`; Impressoras, Firewall e
     /// Notificações entraram depois, sem renumerar as páginas, que os atalhos
     /// `settings:<n>` usam).
-    property <[int]> order: [0, 1, 2, 3, 14, 4, 15, 5, 6, 7, 12, 8, 13, 9, 10, 11];
+    property <[int]> order: [0, 1, 16, 2, 3, 14, 4, 15, 5, 6, 7, 12, 8, 13, 9, 10, 11];
     /// Página aberta (índice em `sections`).
     in-out property <int> current: 2;
 
@@ -895,6 +897,7 @@ export component SettingsScreen inherits Rectangle {
         if root.current == 13: FirewallPage { }
         if root.current == 14: NotificationsPage { }
         if root.current == 15: PointerPage { }
+        if root.current == 16: DevicesPage { }
     }
 
     // Fechar dentro da tela só no protótipo (lá as Configurações são uma tela

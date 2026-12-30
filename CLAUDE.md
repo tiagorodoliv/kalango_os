@@ -286,6 +286,10 @@ Comentários, docs e commits seguem as preferências globais do Tiago (pt-BR, Co
   de trabalho põe o `<libinput>` (categorias `touchpad` e `non-touch`) no rc.xml do usuário (`labwc::set_pointer`) e o
   `--reconfigure` aplica nos aparelhos ligados. Sem escolha, nada no rc.xml (padrões do labwc). O labwc 0.8 não tem
   `scrollMethod` (rolagem pela borda).
+- **Sessão caía ao rolar o mouse (2026-12-30):** parecia bloqueio, mas o labwc abortava e a tela de login voltava
+  (`journalctl -t labwc`: `Assertion cached_axis_source == source`). O wlroots 0.18 não aceita duas rolagens de origens
+  diferentes no mesmo quadro: `distro/labwc/kalango-axis-source.patch` (labwc `+kalango2`). No mouse virtual, `axis_source`
+  vai **depois** do `axis` (vale para o último eixo citado); ao contrário, rolar na diagonal derruba o compositor.
 - **Notificações (2026-12-09), como no GNOME/macOS:** servidor próprio de `org.freedesktop.Notifications`
   (`kalango-shell --notificacoes`, `src/shell/notifications/`; zbus bloqueante + interface privada
   `org.kalango.Notificacoes` Fechar/Limpar/Acionar no mesmo nome). A área de trabalho o abre ao entrar e
@@ -297,6 +301,9 @@ Comentários, docs e commits seguem as preferências globais do Tiago (pt-BR, Co
   (`Shell.notification-count`/`do-not-disturb`). Configurações → Notificações (página 14, depois de Monitores):
   Não perturbe e, por app (`desktop-entry` ou nome), balões / só lista / desligado em
   `~/.config/kalango/notificacoes.conf`; apps vistos em `~/.local/state/kalango/notificacoes-apps`.
+- **Balões de notificação (2026-12-30):** o Slint 1.18 só cria os itens do `for` ao tratar um evento ou desenhar: ler a
+  altura logo depois do `set_items` dava a da lista anterior (1º balão com 1 px); `popup.rs` manda um evento de ponteiro
+  antes. Sem nenhum mouse no assento, o `wl_pointer` é solto e refeito quando outro aparece (antes: balão sem clique).
 - **Tela cheia sem dock (2026-11-18):** `toplevels` lê o estado 3 (tela cheia); app em foco em tela cheia →
   `Shell.app-fullscreen` → `dock::install` fecha a dock em janela própria/faixa (sem mexer no rc.xml) e reabre depois.
 - **Ícones em pixel inteiro:** `AppIcon` arredonda tamanho e posição (frações deformavam a borda dos ícones).
@@ -415,6 +422,26 @@ Comentários, docs e commits seguem as preferências globais do Tiago (pt-BR, Co
   própria cujo `servicedir` ativa o `xfconfd` (por um script), `XDG_CONFIG_DIRS` = `etc/xdg` do repositório,
   `XDG_DATA_HOME` com uma cópia do tema e `GTK_THEME=`; foto com o `grim`. Todo binário do host roda pelo loader
   do host (`/run/host/usr/lib64/ld-linux-x86-64.so.2 --library-path /run/host/usr/lib/x86_64-linux-gnu`).
+- **Dispositivos (2026-12-30), KalangOS Link:** celulares e computadores ligados a este, protocolo próprio em `link/`
+  (crate `kalango-link`, workspace próprio; `docs/dispositivos.md`) e app Flutter em `app/`. Serviço sem janela
+  `kalango-shell --dispositivos` (`src/shell/devices.rs`; aberto pela área de trabalho se há aparelho pareado, ou pela
+  página), pedidos JSON pelo socket `$XDG_RUNTIME_DIR/kalango-dispositivos.sock`; página 16 (`DevicesPage`,
+  `src/settings/devices.rs`, global `Devices`) pede o estado a cada 1 s, e **só esse pedido mantém o pareamento aberto**.
+  Portas TCP 28740–28747, anúncio `_kalango._tcp` pelo `avahi-publish` (preso ao serviço por um pipe). Firewall por
+  `kalango-firewall-dispositivos ligar|desligar` (política própria, sem senha na sessão ativa: portas e origem fixas no
+  script). Thunar: `--enviar ARQUIVOS`. Teste aqui sem tocar no serviço real: `KALANGO_LINK_PORTA=` e
+  `KALANGO_LINK_DIR=`, página num labwc headless com `XDG_RUNTIME_DIR` próprio (com as Configurações abertas na sessão, a
+  página nova só repassa o pedido a elas). **Tela remota (nos dois sentidos com o
+  Android; regras em `docs/dispositivos.md`):** `link/src/screen.rs` (só aparelho "Meu", pergunta a cada vez),
+  `src/shell/remote.rs` (mostra: `wf-recorder` H.264 no stdout, cuja 1ª linha é um texto do programa; mouse e teclado
+  virtuais), `src/shell/screen_view.rs` (`--tela=ID`: `ffmpeg` com um AUD depois de cada imagem para não atrasar um
+  quadro), Super+Esc = `--parar-tela`. Aviso crítico fechado ou servidor de notificações caído = encerra. Gravador preso ao serviço (`setpriv
+  --pdeathsig`), vídeo em faixa 16–235/BT.709 (na inteira o celular escurece) e rolagem sem `axis_source`: duas origens
+  entre quadros derrubam o wlroots 0.18 (`cached_axis_source == source`) com a sessão inteira. Fim de sessão sempre por
+  `Request::give_up` (senão o outro lado seguia transmitindo). `uiautomator dump` desliga a Acessibilidade enquanto roda.
+  **No app, o
+  Android recria a tela sem encerrar o processo**: avisos do núcleo
+  só vão para o último `kl_listen`.
 - **Senhas e PIN (2026-11-16):** `/usr/local/lib/kalango/pam-kalango.sh ligar` (hook `0170` + postinst do pacote; prerm
   desfaz): desvia `/usr/share/pam-configs/unix` para `/usr/share/kalango/pam-unix.debian` (**fora** da pasta: o
   pam-auth-update lê todo arquivo de lá) e gera o nosso sem `obscure`, com `minlen=1` (o padrão do pam_unix é 6) e

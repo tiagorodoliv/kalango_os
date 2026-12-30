@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Dispositivos (KalangOS Link): libera ou fecha só as portas 28740 a 28747,
+     só para a rede local. Sem senha para quem está na sessão aberta; o script
+     não aceita outra porta. -->
+<policyconfig>
+  <vendor>KalangOS</vendor>
+  <action id="org.kalango.firewall-dispositivos">
+    <description>Let your devices reach this computer</description>
+    <description xml:lang="pt_BR">Deixar seus dispositivos acharem este computador</description>
+    <message>Authentication is required to connect your devices</message>
+    <message xml:lang="pt_BR">É preciso autenticar para conectar seus dispositivos</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/sbin/kalango-firewall-dispositivos</annotate>
+  </action>
+</policyconfig>

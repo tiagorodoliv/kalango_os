@@ -18,7 +18,7 @@ import { Pointer } from "../pointer.slint";
 import { WifiList, ForgetLink } from "../components/wifi_list.slint";
 
 /// Onde o conteúdo das páginas começa (abaixo do título).
-global Page {
+export global Page {
     out property <length> top: 110px;
     out property <length> max-width: 721px;
 }
@@ -58,7 +58,7 @@ export component PillButton inherits Rectangle {
 }
 
 /// Painel de fundo das listas de opções.
-component Panel inherits Rectangle {
+export component Panel inherits Rectangle {
     border-radius: Theme.radius;
     background: Theme.panel;
     border-width: 1px;
@@ -66,7 +66,7 @@ component Panel inherits Rectangle {
 }
 
 /// Linha de painel: título e descrição à esquerda, controle (filho) à direita.
-component Row inherits Rectangle {
+export component Row inherits Rectangle {
     in property <string> title;
     in property <string> subtitle;
     in property <bool> divider: true;
@@ -277,7 +277,7 @@ component DockModelCard inherits Rectangle {
     }
 }
 
-component Segmented inherits Rectangle {
+export component Segmented inherits Rectangle {
     in property <[string]> options;
     in property <int> selected;
     callback chosen(int);
@@ -314,7 +314,7 @@ component Segmented inherits Rectangle {
 }
 
 /// Aviso de seção sem recurso (ícone + texto).
-component EmptyNotice inherits Rectangle {
+export component EmptyNotice inherits Rectangle {
     in property <image> icon;
     in property <string> title;
     in property <string> text;
@@ -2494,7 +2494,7 @@ export component SharingPage inherits Rectangle {
 // ---------------------------------------------------------------------------
 
 /// Campo de texto de uma linha com dica (para o formulário do Firewall).
-component FieldBox inherits Rectangle {
+export component FieldBox inherits Rectangle {
     in property <string> hint;
     in-out property <string> text <=> input.text;
     callback accepted();

@@ -238,6 +238,12 @@ chave desligada.
 
 ### Acesso remoto à tela do PC (E3)
 
+> Feito em 2026-12-30 com três diferenças: em vez da permissão por aparelho (item
+> 1), só os marcados como "Meu" podem pedir; a pergunta e a faixa são
+> notificações críticas, no canto, e não diálogo e faixa próprios (itens 2 e 3);
+> falta a pausa do item 5 e o balão do item 7. Ver
+> [dispositivos.md](dispositivos.md#tela-remota).
+
 1. Desligado por padrão. A pessoa liga, na página do aparelho no PC, **Can ask
    to see the screen**. Só então o botão **View screen** do app funciona; antes, ele
    explica onde ligar.

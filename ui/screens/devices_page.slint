@@ -1,0 +1,372 @@
+// Configurações → Dispositivos: conectar o celular, mandar arquivos e
+// mensagens. Dados e ações no global `Devices` (`ui/devices.slint`).
+
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Devices, DeviceEntry } from "../devices.slint";
+import { SectionLabel, Toggle } from "../components/widgets.slint";
+import { ForgetLink } from "../components/wifi_list.slint";
+import { Page, Panel, Row, PillButton, Segmented, EmptyNotice, FieldBox } from "settings_pages.slint";
+
+component Body inherits Text {
+    color: Theme.text-muted;
+    font-family: Theme.sans;
+    font-size: 14px;
+    wrap: word-wrap;
+}
+
+component Title inherits Text {
+    color: Theme.text;
+    font-family: Theme.sans;
+    font-size: 18px;
+    font-weight: 600;
+    wrap: word-wrap;
+}
+
+/// Um aparelho na lista.
+component DeviceRow inherits Rectangle {
+    in property <DeviceEntry> device;
+    in property <bool> divider: true;
+    callback clicked();
+    height: 56px;
+    border-radius: Theme.radius;
+    background: touch.has-hover ? Theme.tile : transparent;
+
+    if root.divider: Rectangle { x: 20px; y: 0; width: parent.width - 40px; height: 1px; background: Theme.border; }
+    Image {
+        x: 20px;
+        source: root.device.phone ? Icons.phone : Icons.monitor;
+        colorize: root.device.connected ? Theme.accent : Theme.text-muted;
+        width: 20px;
+        height: 20px;
+    }
+    Text {
+        x: 56px;
+        width: parent.width - self.x - state.width - 60px;
+        text: root.device.name;
+        color: Theme.text;
+        font-family: Theme.sans;
+        font-size: 14.5px;
+        font-weight: root.device.connected ? 600 : 400;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    state := Text {
+        x: parent.width - self.width - 44px;
+        text: root.device.connected ? @tr("Connected now") : @tr("Out of reach");
+        color: root.device.connected ? Theme.accent : Theme.text-muted;
+        font-family: Theme.sans;
+        font-size: 13px;
+        vertical-alignment: center;
+    }
+    Image {
+        x: parent.width - 34px;
+        source: Icons.chevron-right;
+        colorize: Theme.text-muted;
+        width: 16px;
+        height: 16px;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component DevicesPage inherits Rectangle {
+    init => { Devices.refresh(); }
+
+    property <bool> on: Devices.available && Devices.enabled;
+    property <bool> empty: Devices.list.length == 0;
+    property <bool> detail: root.on && Devices.current != "" && Devices.code == "";
+    property <bool> confirm-forget: false;
+
+    Flickable {
+        y: Page.top - 12px;
+        height: parent.height - self.y;
+        content-height: col.preferred-height + 36px;
+        col := VerticalLayout {
+            x: 0;
+            y: 12px;
+            width: min(Page.max-width, parent.width);
+            alignment: start;
+            spacing: 12px;
+
+            if !Devices.available: EmptyNotice {
+                icon: Icons.phone;
+                title: @tr("Connect your phone");
+                text: @tr("Devices works in the KalangOS session.");
+            }
+
+            if Devices.available && !root.detail: Panel {
+                height: 67px;
+                Row {
+                    title: @tr("Devices");
+                    subtitle: Devices.enabled ? @tr("Visible as {} to your devices", Devices.computer-name)
+                        : @tr("Your phone can't find this computer");
+                    divider: false;
+                    Toggle {
+                        x: parent.width - self.width - 20px;
+                        checked <=> Devices.enabled;
+                        toggled(on) => { Devices.set-enabled(on); }
+                    }
+                }
+            }
+            if root.on && Devices.failed: Body {
+                color: Theme.danger;
+                text: @tr("Devices could not start. Turn it off and on again.");
+            }
+            if root.on && Devices.blocked: Body {
+                color: Theme.danger;
+                text: @tr("The firewall is blocking your devices.");
+            }
+
+            // --- Número para comparar ---
+            if root.on && Devices.code != "": Panel {
+                VerticalLayout {
+                    padding: 28px;
+                    spacing: 16px;
+                    Title { text: Devices.code-name; horizontal-alignment: center; }
+                    Text {
+                        text: Devices.code;
+                        color: Theme.accent;
+                        font-family: Theme.mono;
+                        font-size: 52px;
+                        horizontal-alignment: center;
+                    }
+                    Title { text: @tr("Is the number the same on both?"); horizontal-alignment: center; }
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: 12px;
+                        PillButton { text: @tr("No"); clicked => { Devices.answer-code(false); } }
+                        PillButton { text: @tr("Yes, it's the same"); primary: true; clicked => { Devices.answer-code(true); } }
+                    }
+                }
+            }
+
+            // --- De quem é ---
+            if root.on && Devices.just-paired != "" && Devices.code == "" && !root.detail: Panel {
+                VerticalLayout {
+                    padding: 24px;
+                    spacing: 12px;
+                    Title { text: @tr("{} is connected", Devices.just-paired-name); }
+                    Body { text: @tr("Whose device is this?") + " " + @tr("Your own devices send files without asking."); }
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: 12px;
+                        PillButton { text: @tr("Mine"); primary: true; clicked => { Devices.set-mine(Devices.just-paired, true); } }
+                        PillButton { text: @tr("Someone else's"); clicked => { Devices.set-mine(Devices.just-paired, false); } }
+                    }
+                }
+            }
+
+            // --- Lista ---
+            if root.on && !root.empty && !root.detail && Devices.code == "": Panel {
+                VerticalLayout {
+                    for device[i] in Devices.list: DeviceRow {
+                        device: device;
+                        divider: i > 0;
+                        clicked => {
+                            root.confirm-forget = false;
+                            Devices.adding = false;
+                            Devices.current = device.id;
+                            Devices.refresh();
+                        }
+                    }
+                }
+            }
+
+            // --- Conectar ---
+            if root.on && Devices.code == "" && !root.detail && (root.empty || Devices.adding): Panel {
+                VerticalLayout {
+                    padding: 24px;
+                    spacing: 10px;
+                    Title { text: @tr("Connect your phone"); }
+                    Body { text: @tr("1. Open KalangOS Link on your phone, on the same network as this computer."); }
+                    Body { text: @tr("2. Tap {}. It shows up on its own.", Devices.computer-name); }
+                    Body { text: @tr("3. Check that the number is the same here and there."); }
+                    Rectangle { height: 4px; }
+                    Text {
+                        text: Devices.pairing ? @tr("Waiting for your phone...") : @tr("Starting...");
+                        color: Theme.accent;
+                        font-family: Theme.sans;
+                        font-size: 14px;
+                        font-weight: 600;
+                    }
+                }
+            }
+            if root.on && Devices.code == "" && Devices.just-paired == "" && !root.detail && !root.empty: HorizontalLayout {
+                alignment: start;
+                PillButton {
+                    text: Devices.adding ? @tr("Cancel") : @tr("Connect another device");
+                    clicked => { Devices.adding = !Devices.adding; Devices.refresh(); }
+                }
+            }
+            if root.on && !root.detail: Body {
+                font-size: 13px;
+                text: @tr("Devices talk directly to each other, encrypted. Nothing goes through servers.");
+            }
+
+            // --- Um aparelho ---
+            if root.detail: HorizontalLayout {
+                spacing: 12px;
+                PillButton { text: "‹ " + @tr("Devices"); clicked => { Devices.current = ""; Devices.refresh(); } }
+                Title { text: Devices.device.name; vertical-alignment: center; overflow: elide; wrap: no-wrap; horizontal-stretch: 1; }
+                Text {
+                    text: Devices.device.connected ? @tr("Connected now") : @tr("Out of reach");
+                    color: Devices.device.connected ? Theme.accent : Theme.text-muted;
+                    font-family: Theme.sans;
+                    font-size: 13.5px;
+                    vertical-alignment: center;
+                }
+            }
+            if root.detail && !Devices.device.connected: Body {
+                text: @tr("Open KalangOS Link on it. What you send now goes when it connects.");
+            }
+            if root.detail: Panel {
+                height: 67px;
+                Row {
+                    title: @tr("Whose device is this");
+                    subtitle: Devices.device.mine ? @tr("Its files arrive without asking") : @tr("Asks before receiving files");
+                    divider: false;
+                    Segmented {
+                        x: parent.width - self.width - 20px;
+                        options: [@tr("Mine"), @tr("Someone else's")];
+                        selected: Devices.device.mine ? 0 : 1;
+                        chosen(i) => { Devices.set-mine(Devices.current, i == 0); }
+                    }
+                }
+            }
+            if root.detail: HorizontalLayout {
+                alignment: start;
+                spacing: 12px;
+                PillButton { text: @tr("Send files"); primary: true; clicked => { Devices.send-files(Devices.current); } }
+                if Devices.device.connected && Devices.device.screen: PillButton {
+                    text: @tr("Show its screen");
+                    clicked => { Devices.show-screen(Devices.current); }
+                }
+            }
+            if root.detail && Devices.device.jobs.length > 0: SectionLabel { text: @tr("SENDING"); }
+            if root.detail && Devices.device.jobs.length > 0: Panel {
+                VerticalLayout {
+                    for job[i] in Devices.device.jobs: Rectangle {
+                        height: 56px;
+                        Text {
+                            x: 20px;
+                            y: 10px;
+                            width: parent.width - 220px;
+                            text: job.name;
+                            color: Theme.text;
+                            font-family: Theme.sans;
+                            font-size: 14px;
+                            overflow: elide;
+                        }
+                        Rectangle {
+                            x: 20px;
+                            y: 38px;
+                            width: parent.width - 220px;
+                            height: 4px;
+                            border-radius: 2px;
+                            background: Theme.tile;
+                            Rectangle {
+                                x: 0;
+                                width: parent.width * max(0, job.progress);
+                                border-radius: 2px;
+                                background: Theme.accent;
+                            }
+                        }
+                        Body {
+                            x: parent.width - 190px;
+                            width: 100px;
+                            font-size: 13px;
+                            wrap: no-wrap;
+                            overflow: elide;
+                            text: job.progress < 0 ? @tr("Waiting") : round(job.progress * 100) + "%";
+                            vertical-alignment: center;
+                        }
+                        ForgetLink {
+                            x: parent.width - self.width - 14px;
+                            height: 28px;
+                            text: @tr("Cancel");
+                            font-size: 13px;
+                            clicked => { Devices.cancel(Devices.current, job.number); }
+                        }
+                    }
+                }
+            }
+            if root.detail: SectionLabel { text: @tr("MESSAGES"); }
+            if root.detail: Panel {
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 10px;
+                    if Devices.messages.length == 0: Body { text: @tr("Send a link, a note or a code to yourself."); }
+                    for message in Devices.messages: HorizontalLayout {
+                        alignment: message.outgoing ? end : start;
+                        Rectangle {
+                            border-radius: Theme.radius-small;
+                            background: message.outgoing ? Theme.accent-soft : Theme.tile;
+                            HorizontalLayout {
+                                padding: 10px;
+                                spacing: 12px;
+                                Text {
+                                    max-width: 480px;
+                                    text: message.text;
+                                    color: Theme.text;
+                                    font-family: Theme.sans;
+                                    font-size: 14px;
+                                    wrap: word-wrap;
+                                }
+                                Text {
+                                    text: message.time;
+                                    color: Theme.text-muted;
+                                    font-family: Theme.mono;
+                                    font-size: 11px;
+                                    vertical-alignment: bottom;
+                                }
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        draft := FieldBox {
+                            horizontal-stretch: 1;
+                            hint: @tr("Message");
+                            accepted => { send.clicked(); }
+                        }
+                        send := PillButton {
+                            text: @tr("Send");
+                            clicked => {
+                                if (draft.text != "") {
+                                    Devices.send-text(Devices.current, draft.text);
+                                    draft.text = "";
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if root.detail: HorizontalLayout {
+                alignment: start;
+                spacing: 12px;
+                if !root.confirm-forget: PillButton {
+                    text: @tr("Forget device");
+                    danger: true;
+                    clicked => { root.confirm-forget = true; }
+                }
+                if root.confirm-forget: Body {
+                    text: @tr("You will need to connect it again.");
+                    vertical-alignment: center;
+                }
+                if root.confirm-forget: PillButton { text: @tr("Cancel"); clicked => { root.confirm-forget = false; } }
+                if root.confirm-forget: PillButton {
+                    text: @tr("Forget");
+                    danger: true;
+                    clicked => {
+                        root.confirm-forget = false;
+                        Devices.forget(Devices.current);
+                        Devices.current = "";
+                    }
+                }
+            }
+        }
+    }
+}

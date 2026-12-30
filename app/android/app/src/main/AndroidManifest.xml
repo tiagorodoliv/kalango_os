@@ -1,6 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <!-- Mostrar a tela a um computador (ScreenShareService). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- Sem backup: a chave do aparelho não pode ir parar em outro celular. -->
     <application
         android:label="KalangOS Link"
@@ -45,6 +49,23 @@
                 <data android:scheme="https" android:host="kalangos.org" android:path="/conectar"/>
             </intent-filter>
         </activity>
+        <service
+            android:name=".ScreenShareService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection"/>
+        <!-- Toques e teclas do computador; a pessoa liga na Acessibilidade. -->
+        <service
+            android:name=".ControlService"
+            android:exported="false"
+            android:label="KalangOS Link"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/controle"/>
+        </service>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

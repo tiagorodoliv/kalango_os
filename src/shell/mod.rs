@@ -24,6 +24,8 @@ pub mod calendar;
 #[cfg(target_os = "linux")]
 pub mod capture;
 pub mod desktop_icons;
+#[cfg(target_os = "linux")]
+pub mod devices;
 pub mod dock;
 pub mod firewall;
 #[cfg(target_os = "linux")]
@@ -35,6 +37,10 @@ pub mod login_look;
 pub mod notifications;
 pub mod numlock;
 pub mod outputs;
+#[cfg(target_os = "linux")]
+pub mod remote;
+#[cfg(target_os = "linux")]
+pub mod screen_view;
 pub mod session;
 #[cfg(target_os = "linux")]
 pub mod snap_assist;

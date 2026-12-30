@@ -6,6 +6,18 @@ import 'link_failure.dart';
 /// português (o mesmo critério do KalangOS).
 String tr(String en, String pt) => PlatformDispatcher.instance.locale.languageCode == 'pt' ? pt : en;
 
+/// Por que a tela de um computador não apareceu, ou fechou.
+String screenFailureText(LinkFailure failure, String name) => switch (failure.code) {
+      'ended' => tr('$name stopped showing the screen.', '$name parou de mostrar a tela.'),
+      'not-mine' => tr(
+          'On the computer, open Settings > Devices, choose this phone and mark it as "Mine".',
+          'No computador, abra Configurações > Dispositivos, escolha este celular e marque como "Meu".',
+        ),
+      'locked' => tr('$name is locked. Unlock it there first.', '$name está bloqueado. Desbloqueie lá primeiro.'),
+      'busy' => tr('Someone is already seeing the screen of $name.', 'Já estão vendo a tela de $name.'),
+      _ => failureText(failure, name),
+    };
+
 /// O que houve e o que fazer, para cada falha.
 String failureText(LinkFailure failure, String name) => switch (failure.code) {
       'not-pairing' => tr(

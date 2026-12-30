@@ -1,18 +1,19 @@
-//! A `kalango-link` para os apps, por três funções C.
+//! A `kalango-link` para os apps, por quatro funções C.
 //!
 //! - [`kl_call`]: um pedido em JSON (`{"op": ...}`) e a resposta. Pode demorar
 //!   (rede, pessoa): chamar fora da thread da interface;
-//! - [`kl_next_event`]: espera o próximo aviso (`{"e": ...}`), numa thread só;
+//! - [`kl_listen`]: passa a receber os avisos; quem recebia antes para;
+//! - [`kl_next_event`]: espera o próximo aviso (`{"e": ...}`);
 //! - [`kl_free`]: libera os textos devolvidos.
 //!
 //! A resposta é `{"ok": valor}` ou `{"error": código, "detail": texto}`; os
 //! códigos estão em [`code`]. O estado é um por processo.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::ffi::{c_char, CStr, CString};
 use std::path::PathBuf;
-use std::sync::mpsc::{channel, Receiver, Sender};
-use std::sync::{Arc, LazyLock, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::sync::mpsc::{channel, Sender};
+use std::sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
 use kalango_link::channel::PERSON_TIMEOUT;
@@ -21,6 +22,8 @@ use kalango_link::message::{DeviceKind, Platform, Reason, Text};
 use kalango_link::names;
 use kalango_link::node::{Handler, Node};
 use kalango_link::peers::Peer;
+#[cfg(unix)]
+use kalango_link::screen;
 use kalango_link::session::{CancelToken, Session};
 use kalango_link::transfer::Incoming;
 use kalango_link::{Error, Result};
@@ -36,17 +39,62 @@ struct App {
 }
 
 static APP: OnceLock<App> = OnceLock::new();
-static EVENTS: LazyLock<(Sender<Value>, Mutex<Receiver<Value>>)> = LazyLock::new(|| {
-    let (tx, rx) = channel();
-    (tx, Mutex::new(rx))
-});
+
+/// Avisos esperando o app. O Android recria a tela sem encerrar o processo:
+/// só o último [`kl_listen`] recebe, senão a escuta da tela antiga ficaria
+/// com avisos que a nova precisa (o número de parear).
+struct Events {
+    waiting: Mutex<(u32, VecDeque<Value>)>,
+    arrived: Condvar,
+}
+
+impl Events {
+    const fn new() -> Self {
+        Self { waiting: Mutex::new((0, VecDeque::new())), arrived: Condvar::new() }
+    }
+
+    fn push(&self, event: Value) {
+        lock(&self.waiting).1.push_back(event);
+        self.arrived.notify_all();
+    }
+
+    fn listen(&self) -> u32 {
+        let mut waiting = lock(&self.waiting);
+        waiting.0 = waiting.0.wrapping_add(1);
+        self.arrived.notify_all();
+        waiting.0
+    }
+
+    /// O próximo aviso, ou `{"e":"stop"}` para quem não é mais o ouvinte.
+    fn next(&self, listener: u32, timeout: Duration) -> Option<Value> {
+        let (mut waiting, _) = self
+            .arrived
+            .wait_timeout_while(lock(&self.waiting), timeout, |w| w.0 == listener && w.1.is_empty())
+            .unwrap_or_else(PoisonError::into_inner);
+        if waiting.0 != listener {
+            return Some(json!({ "e": "stop" }));
+        }
+        waiting.1.pop_front()
+    }
+}
+
+static EVENTS: Events = Events::new();
 /// Perguntas na tela esperando a resposta da pessoa.
 static QUESTIONS: LazyLock<Mutex<HashMap<String, Sender<bool>>>> = LazyLock::new(Mutex::default);
 /// Envios e recebimentos que podem ser cancelados.
 static TRANSFERS: LazyLock<Mutex<HashMap<String, CancelToken>>> = LazyLock::new(Mutex::default);
 
+/// Tela deste aparelho: `(pedido, para encerrar)` de quem a vê ou pediu. Uma por vez.
+#[cfg(unix)]
+static SHOWING: Mutex<Option<(String, CancelToken)>> = Mutex::new(None);
+/// Resposta a um pedido da tela: a ligação com a captura e se pode controlar.
+#[cfg(unix)]
+type ScreenAnswer = Option<screen::Grant>;
+#[cfg(unix)]
+static SCREEN_ANSWER: Mutex<Option<Sender<ScreenAnswer>>> = Mutex::new(None);
+
 fn emit(event: Value) {
-    let _ = EVENTS.0.send(event);
+    EVENTS.push(event);
 }
 
 /// Mostra uma pergunta e espera a resposta (`{"op":"answer"}`). Desistência do
@@ -76,9 +124,9 @@ fn peer_json(p: &Peer) -> Value {
     })
 }
 
-struct Events;
+struct AppHandler;
 
-impl Handler for Events {
+impl Handler for AppHandler {
     /// O app não abre a janela de parear: só ele liga. Fica recusado por garantia.
     fn confirm_pairing(&self, _: &str, _: &str) -> bool {
         false
@@ -128,6 +176,51 @@ impl Handler for Events {
             "error": result.as_ref().err().map(code),
         }));
     }
+
+    /// O app pergunta à pessoa, liga a captura e responde com `screen-answer`.
+    #[cfg(unix)]
+    fn screen(&self, from: &Peer, ask: &screen::Ask) -> std::result::Result<screen::Grant, Reason> {
+        {
+            let mut showing = lock(&SHOWING);
+            if showing.is_some() {
+                return Err(Reason::Busy);
+            }
+            *showing = Some((ask.id.clone(), ask.cancel.clone()));
+        }
+        let (tx, rx) = channel();
+        *lock(&SCREEN_ANSWER) = Some(tx);
+        emit(json!({ "e": "screen-ask", "peer": from.id(), "id": ask.id, "control": ask.control }));
+        let start = std::time::Instant::now();
+        loop {
+            match rx.recv_timeout(Duration::from_millis(200)) {
+                Ok(Some(grant)) => return Ok(grant),
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) if ask.cancel.is_cancelled() => return Err(Reason::Declined),
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) if start.elapsed() < PERSON_TIMEOUT => {}
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => return Err(Reason::Expired),
+                _ => return Err(Reason::Declined),
+            }
+        }
+    }
+
+    #[cfg(unix)]
+    fn screen_ended(&self, from: &Peer, ask: &screen::Ask, _: &Result<()>) {
+        let mut showing = lock(&SHOWING);
+        if showing.as_ref().is_some_and(|(id, _)| *id == ask.id) {
+            *showing = None;
+            *lock(&SCREEN_ANSWER) = None;
+            drop(showing);
+            emit(json!({ "e": "screen-ended", "peer": from.id(), "id": ask.id }));
+        }
+    }
+}
+
+/// O descritor passado pelo app, agora deste lado.
+#[cfg(unix)]
+fn take_fd(request: &Value) -> Result<std::os::unix::net::UnixStream> {
+    use std::os::fd::{FromRawFd, OwnedFd};
+    let fd = request["fd"].as_i64().and_then(|n| i32::try_from(n).ok()).filter(|n| *n > 2).ok_or_else(|| bad("fd"))?;
+    // SAFETY: o app o soltou (`detachFd`) só para esta chamada, e não o usa mais.
+    Ok(unsafe { OwnedFd::from_raw_fd(fd) }.into())
 }
 
 /// Avisa o andamento só quando o percentual muda (um aviso por pedaço de
@@ -163,6 +256,7 @@ fn code(e: &Error) -> &'static str {
             Reason::Busy => "busy",
             Reason::TooMuch => "too-much",
             Reason::NotPairing => "not-pairing",
+            Reason::NotMine => "not-mine",
             Reason::Other => "refused",
         },
     }
@@ -185,6 +279,11 @@ fn run(request: &Value) -> Result<Value> {
         return Ok(Value::Null);
     }
     let node = &APP.get().ok_or_else(|| bad("open"))?.node;
+    // Quem controla esta tela não decide quem mais entra.
+    #[cfg(unix)]
+    if matches!(op, "mine" | "pair-code" | "pair-invite") && lock(&SHOWING).is_some() {
+        return Err(Error::Refused(Reason::Busy));
+    }
     let session = || node.session(get("peer")?).ok_or(Error::Closed);
     match op {
         "peers" => Ok(node
@@ -193,7 +292,9 @@ fn run(request: &Value) -> Result<Value> {
             .iter()
             .map(|p| {
                 let mut v = peer_json(p);
-                v["connected"] = node.session(&p.id()).is_some().into();
+                let session = node.session(&p.id());
+                v["connected"] = session.is_some().into();
+                v["screen"] = session.is_some_and(|s| s.supports("screen")).into();
                 v
             })
             .collect()),
@@ -213,7 +314,7 @@ fn run(request: &Value) -> Result<Value> {
         "connect" => {
             let peer = get("peer")?;
             if node.session(peer).is_none() {
-                node.connect(get("address")?, peer, &(Arc::new(Events) as Arc<dyn Handler>))?;
+                node.connect(get("address")?, peer, &(Arc::new(AppHandler) as Arc<dyn Handler>))?;
             }
             Ok(Value::Null)
         }
@@ -237,6 +338,39 @@ fn run(request: &Value) -> Result<Value> {
             let result = session.send_files(&paths, &cancel, |done, total| progress(peer, id, done, total));
             lock(&TRANSFERS).remove(id);
             result.map(|()| Value::Null)
+        }
+        // A ligação (`fd`) recebe o vídeo e manda os toques: ver `kalango_link::screen`.
+        #[cfg(unix)]
+        "screen-view" => {
+            let local = take_fd(request)?;
+            let (id, cancel) = (get("id")?, CancelToken::default());
+            let session = session()?;
+            lock(&TRANSFERS).insert(id.into(), cancel.clone());
+            let result = session.view_screen(request["control"] == true, &cancel, &local);
+            lock(&TRANSFERS).remove(id);
+            result.map(|()| Value::Null)
+        }
+        // Sem `fd`: a pessoa recusou.
+        #[cfg(unix)]
+        "screen-answer" => {
+            let grant = if request["fd"].is_null() {
+                None
+            } else {
+                Some(screen::Grant { control: request["control"] == true, local: take_fd(request)? })
+            };
+            let current = lock(&SHOWING).as_ref().is_some_and(|(id, _)| *id == request["id"]);
+            if let Some(answer) = current.then(|| lock(&SCREEN_ANSWER).take()).flatten() {
+                let _ = answer.send(grant);
+            }
+            Ok(Value::Null)
+        }
+        // A pessoa parou de mostrar a tela.
+        #[cfg(unix)]
+        "screen-stop" => {
+            if let Some((_, cancel)) = lock(&SHOWING).as_ref() {
+                cancel.cancel();
+            }
+            Ok(Value::Null)
         }
         "cancel" => {
             if let Some(cancel) = lock(&TRANSFERS).get(get("id")?) {
@@ -277,13 +411,20 @@ pub unsafe extern "C" fn kl_call(request: *const c_char) -> *mut c_char {
     })
 }
 
-/// Espera o próximo aviso por até `timeout_ms`; nulo se não houver.
+/// Passa a receber os avisos; devolve o número a usar em [`kl_next_event`].
+#[no_mangle]
+pub extern "C" fn kl_listen() -> u32 {
+    EVENTS.listen()
+}
+
+/// Espera o próximo aviso por até `timeout_ms`; nulo se não houver. Depois de
+/// outro [`kl_listen`], devolve `{"e":"stop"}`: parar de chamar.
 /// O texto devolvido é liberado com [`kl_free`].
 #[no_mangle]
-pub extern "C" fn kl_next_event(timeout_ms: u32) -> *mut c_char {
-    match lock(&EVENTS.1).recv_timeout(Duration::from_millis(timeout_ms.into())) {
-        Ok(event) => to_c(&event),
-        Err(_) => std::ptr::null_mut(),
+pub extern "C" fn kl_next_event(listener: u32, timeout_ms: u32) -> *mut c_char {
+    match EVENTS.next(listener, Duration::from_millis(timeout_ms.into())) {
+        Some(event) => to_c(&event),
+        None => std::ptr::null_mut(),
     }
 }
 
@@ -296,5 +437,25 @@ pub unsafe extern "C" fn kl_free(text: *mut c_char) {
     if !text.is_null() {
         // SAFETY: criado por `CString::into_raw` em `to_c`.
         drop(unsafe { CString::from_raw(text) });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_tela_nova_assume_os_avisos() {
+        let events: &'static Events = Box::leak(Box::new(Events::new()));
+        let old = events.listen();
+        let waiting = std::thread::spawn(move || events.next(old, Duration::from_secs(20)));
+        std::thread::sleep(Duration::from_millis(50));
+        let new = events.listen();
+        // A escuta antiga acorda na hora e para, sem levar o aviso.
+        assert_eq!(waiting.join().unwrap(), Some(json!({ "e": "stop" })));
+        events.push(json!({ "e": "code" }));
+        assert_eq!(events.next(old, Duration::ZERO), Some(json!({ "e": "stop" })));
+        assert_eq!(events.next(new, Duration::ZERO), Some(json!({ "e": "code" })));
+        assert_eq!(events.next(new, Duration::ZERO), None);
     }
 }

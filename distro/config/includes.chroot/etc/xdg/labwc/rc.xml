@@ -185,6 +185,8 @@
     <keybind key="XF86AudioNext" allowWhenLocked="yes"><action name="Execute" command="kalango-midia proxima" /></keybind>
     <keybind key="XF86AudioPrev" allowWhenLocked="yes"><action name="Execute" command="kalango-midia anterior" /></keybind>
     <keybind key="XF86AudioStop" allowWhenLocked="yes"><action name="Execute" command="kalango-midia parar" /></keybind>
+    <!-- Parar de mostrar esta tela a outro aparelho (Dispositivos). -->
+    <keybind key="W-Escape"><action name="Execute" command="kalango-shell --parar-tela" /></keybind>
     <keybind key="XF86Calculator"><action name="Execute" command="kalango-shell --calculadora" /></keybind>
     <keybind key="XF86Explorer"><action name="Execute" command="thunar" /></keybind>
     <keybind key="XF86MyComputer"><action name="Execute" command="thunar" /></keybind>

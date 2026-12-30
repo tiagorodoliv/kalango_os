@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="controle_resumo">Deixa o seu computador controlar este celular</string>
+    <string name="controle_descricao">Deixa o seu computador tocar e escrever neste celular enquanto você mostra a tela a ele no KalangOS Link. Você aceita a cada vez e pode parar quando quiser. Nada da tela é lido nem guardado.</string>
+</resources>

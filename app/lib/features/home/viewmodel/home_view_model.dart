@@ -6,16 +6,21 @@ import '../../../core/link_failure.dart';
 import '../../../data/models/computer.dart';
 import '../../../data/models/nearby_computer.dart';
 import '../../../data/repositories/link_repository.dart';
+import '../../../data/repositories/screen_repository.dart';
 
 /// Início: computadores pareados, os que aceitam parear e o conteúdo vindo da
 /// folha de compartilhar.
 class HomeViewModel extends ChangeNotifier {
-  HomeViewModel(this._repository) {
-    _subscription = _repository.changes.listen((_) => notifyListeners());
+  HomeViewModel(this._repository, this._screen) {
+    _subscriptions = [
+      _repository.changes.listen((_) => notifyListeners()),
+      _screen.changes.listen((_) => notifyListeners()),
+    ];
   }
 
   final LinkRepository _repository;
-  late final StreamSubscription<void> _subscription;
+  final ScreenRepository _screen;
+  late final List<StreamSubscription<void>> _subscriptions;
   bool _disposed = false;
 
   /// O núcleo ainda está abrindo.
@@ -33,8 +38,26 @@ class HomeViewModel extends ChangeNotifier {
   Shared? get shared => _repository.shared;
   LinkFailure? get shareFailure => _repository.shareFailure;
 
+  /// Um computador quer ver esta tela.
+  ScreenAsk? get screenAsk => _screen.ask;
+
+  String computerName(String id) => _repository.computer(id)?.name ?? '';
+
+  /// O controle deste celular está ligado na Acessibilidade.
+  Future<bool> controlActive() => _screen.controlActive();
+
+  Future<void> answerScreen({required bool accept, required String name}) async {
+    try {
+      await _screen.answer(accept: accept, name: name);
+    } on LinkFailure catch (e) {
+      problem = (failure: e, name: name);
+      notifyListeners();
+    }
+  }
+
   /// O app veio para a tela.
   Future<void> resume() async {
+    _screen.start();
     try {
       await _repository.start();
     } on LinkFailure catch (e) {
@@ -96,7 +119,9 @@ class HomeViewModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    unawaited(_subscription.cancel());
+    for (final s in _subscriptions) {
+      unawaited(s.cancel());
+    }
     super.dispose();
   }
 }

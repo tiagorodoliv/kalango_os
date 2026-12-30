@@ -59,6 +59,8 @@ pub enum Reason {
     TooMuch,
     /// A página de parear não está aberta, ou o convite não vale mais.
     NotPairing,
+    /// A tela só é mostrada a aparelhos marcados como da própria pessoa.
+    NotMine,
     /// Falha ao gravar ou outro motivo.
     #[serde(other)]
     Other,
@@ -78,7 +80,7 @@ pub struct About {
 }
 
 /// O que esta versão da biblioteca sabe fazer.
-pub const FEATURES: &[&str] = &["text", "files"];
+pub const FEATURES: &[&str] = if cfg!(unix) { &["text", "files", "screen"] } else { &["text", "files"] };
 
 /// Um arquivo oferecido.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -99,7 +101,7 @@ pub struct Text {
 }
 
 /// Mensagens trocadas depois do aperto de mão.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "t", rename_all = "kebab-case")]
 pub enum Message {
     /// Primeira mensagem de quem ligou.
@@ -133,6 +135,15 @@ pub enum Message {
     Cancel,
     /// Pedido concluído.
     Done,
+    /// Pedido para ver (e controlar) a tela.
+    Screen { control: bool },
+    /// Aceito; `control` diz se os toques valem.
+    ScreenAccept { control: bool },
+    /// Tamanho das próximas imagens.
+    ScreenSize { width: u32, height: u32 },
+    /// Toque ou tecla de quem vê a tela.
+    #[cfg(unix)]
+    Input(crate::screen::Input),
     /// Sinal de vida.
     Ping,
     /// O pareamento foi desfeito do outro lado.

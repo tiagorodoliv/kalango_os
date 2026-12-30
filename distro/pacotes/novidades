@@ -1,14 +1,14 @@
 # Novidades da próxima versão do kalango-shell. O gerar-deb.sh as põe na
 # descrição do pacote e a página Configurações → Atualizações as mostra antes
-# de instalar. Uma linha curta por novidade, embaixo de [pt] e de VPNs com o mesmo nome não se misturam mais ao ligar
-Editar VPN: PPTP e L2TP no próprio formulário, OpenVPN e WireGuard no editor completo
-[en]
+# de instalar. Uma linha curta por novidade, embaixo de [pt] e de [en]
 # (cada marcador sozinho na linha).
 [pt]
-VPN L2TP/IPsec (roteadores TP-Link e outros) em Configurações → Rede, com usuário, senha e chave pré-compartilhada
-VPNs com o mesmo nome não se misturam mais ao ligar
-Editar VPN: PPTP e L2TP no próprio formulário, OpenVPN e WireGuard no editor completo
+Veja e controle a tela do celular no computador: Configurações → Dispositivos → Ver a tela dele
+No KalangOS Link, veja e controle a tela do computador pelo celular
+Você aceita a cada vez, e Super+Esc para na hora
+Corrigido: a primeira notificação podia aparecer só como um traço
 [en]
-L2TP/IPsec VPN (TP-Link and other routers) in Settings → Network, with username, password and pre-shared key
-VPNs with the same name no longer get mixed up when connecting
-Edit VPN: PPTP and L2TP in the same form, OpenVPN and WireGuard in the full editor
+See and control your phone's screen on the computer: Settings → Devices → Show its screen
+In KalangOS Link, see and control the computer's screen from the phone
+You accept every time, and Super+Esc stops it at once
+Fixed: the first notification could show up as just a thin line

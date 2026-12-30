@@ -61,6 +61,15 @@ pub trait Handler: Send + Sync + 'static {
     fn progress(&self, _from: &Peer, _offer: &Incoming, _done: u64) {}
     /// A oferta terminou; `saved` tem os arquivos completos, mesmo em erro.
     fn finished(&self, from: &Peer, offer: &Incoming, saved: &[PathBuf], result: &Result<()>);
+    /// Pedido para ver esta tela: perguntar à pessoa **sempre** e devolver a
+    /// ligação com quem captura.
+    #[cfg(unix)]
+    fn screen(&self, _from: &Peer, _ask: &crate::screen::Ask) -> std::result::Result<crate::screen::Grant, Reason> {
+        Err(Reason::Other)
+    }
+    /// O pedido de tela terminou, tenha começado ou não.
+    #[cfg(unix)]
+    fn screen_ended(&self, _from: &Peer, _ask: &crate::screen::Ask, _result: &Result<()>) {}
 }
 
 /// Página de parear aberta.

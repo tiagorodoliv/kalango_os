@@ -4,8 +4,8 @@ Como o KalangOS se liga a Android, iPhone e Windows: arquivos, mensagens,
 notificações e acesso remoto. O desenho das telas está em
 [dispositivos-ux.md](dispositivos-ux.md).
 
-**Estado (2026-12-30):** existe só a biblioteca `link/` e o programa de teste
-`kalango-link`. Ela ainda não está no shell, no pacote nem na ISO, e não há apps.
+**Estado (2026-12-30):** arquivos, mensagens e tela remota entre o KalangOS e o
+Android (app em `app/`, instalado à mão). Falta Windows e iPhone.
 
 ## Peças
 
@@ -47,9 +47,46 @@ reconhecê-lo em outra rede; muitos endereços na mesma rede podem ocupar as vag
 de conexões novas, sem afetar as sessões abertas; se a conexão cair no instante
 da confirmação, só um lado guarda o pareamento (parear de novo resolve).
 
-- Acesso remoto será uma permissão à parte, desligada por padrão, por aparelho.
-  O labwc não pede consentimento para capturar a tela nem para injetar mouse e
-  teclado: a pergunta e o aviso na tela têm de ser nossos.
+## Tela remota
+
+Um pedido (`Message::Screen`) na mesma conexão cifrada: vídeo H.264 num sentido,
+toques e teclas no outro (`link/src/screen.rs`). Vale nos dois sentidos entre
+KalangOS e Android.
+
+| | Mostrar a tela | Ver a tela |
+|---|---|---|
+| KalangOS | `src/shell/remote.rs`: `wf-recorder`, mouse e teclado virtuais do labwc | `src/shell/screen_view.rs`: `kalango-shell --tela=ID`, decodifica com o `ffmpeg` |
+| Android | `ScreenShareService.kt` (captura) e `ControlService.kt` (Acessibilidade) | `ScreenPlayer.kt` (MediaCodec) |
+
+A captura e a janela falam com a biblioteca por um par de sockets locais, com
+pacotes de tamanho, tipo e conteúdo. Se a rede atrasa, quadros são descartados
+e o vídeo recomeça numa imagem completa, em vez de acumular atraso.
+
+Regras, porque o labwc não pede consentimento para capturar a tela nem para
+injetar mouse e teclado:
+
+- só um aparelho marcado como **Meu** pode pedir (a biblioteca recusa os outros);
+- a pessoa aceita **a cada vez**, e escolhe entre ver e controlar; sem resposta em
+  60 s, recusa. No Android há ainda a pergunta do sistema;
+- enquanto dura há um aviso que fica por cima de tudo, com **Parar**. Fechar o
+  aviso, **Super+Esc** ou bloquear a tela encerram; sem o aviso (servidor de
+  notificações caído) nada é mostrado;
+- um aparelho por vez, e durante a sessão não dá para parear nem mudar de quem é
+  um aparelho: quem controla de longe não se dá mais permissão;
+- o texto digitado nunca vai como argumento de programa.
+
+Limites: o Android esconde as telas protegidas (senhas, bancos, filmes) e
+encerra ao bloquear; o controle exige ligar o KalangOS Link uma vez na
+Acessibilidade; antes do Android 13, campos de senha não aceitam texto do
+computador. O PC mostra só o monitor principal e sem som. Ainda não há a pausa
+do controle remoto quando alguém mexe no mouse do PC.
+
+Teclas de `Input::Key` (o resto é ignorado):
+
+- escrever: `enter`, `tab`, `backspace`, `delete`, `escape`, `up`, `down`, `left`,
+  `right`, `line-start`, `line-end`, `page-up`, `page-down`;
+- celular: `back`, `home`, `recents` (`escape` também volta);
+- KalangOS: `menu` (menu de apps).
 
 ## O que cada plataforma permite
 
@@ -102,12 +139,14 @@ Condições que pesam no projeto:
 ## Etapas
 
 1. Biblioteca, com revisão de segurança.
-2. No KalangOS: processo em segundo plano, porta no firewall, Configurações →
-   Dispositivos, painel rápido e "Enviar para" no Thunar.
+2. No KalangOS (0.1.1-40): processo em segundo plano (`src/shell/devices.rs`,
+   `kalango-shell --dispositivos`), portas 28740–28747 no firewall só para a rede
+   local, Configurações → Dispositivos e "Enviar para um aparelho" no Thunar.
+   Falta: QR code na página e bloco no painel rápido.
 3. App Android: parear, arquivos, mensagens, notificações.
 4. App Windows.
 5. App iPhone, com teste do ANCS.
-6. Acesso remoto: primeiro controlar o KalangOS pelos outros, depois o inverso.
+6. Tela remota entre KalangOS e Android, nos dois sentidos (feita).
 7. Fora de casa: um retransmissor no servidor que só vê dados cifrados.
 
 ## Testar

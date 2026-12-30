@@ -5,6 +5,7 @@ use std::collections::VecDeque;
 use std::fs;
 use std::io::Write;
 use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -15,6 +16,7 @@ use kalango_link::identity::Identity;
 use kalango_link::message::{About, DeviceKind, FileInfo, Intent, Message, Platform, Reason, Text};
 use kalango_link::node::{Handler, Node};
 use kalango_link::peers::Peer;
+use kalango_link::screen::{self, Ask, Control, Grant, Input, Phase};
 use kalango_link::session::{CancelToken, Session};
 use kalango_link::transfer::Incoming;
 use kalango_link::{Error, Result};
@@ -58,6 +60,11 @@ struct Screen {
     crash_on_text: bool,
     /// Perguntas de arquivos abertas agora.
     asking: AtomicUsize,
+    /// A tela pode ser vista: a ponta de quem "captura" fica aqui.
+    show_screen: bool,
+    capture: Mutex<Option<UnixStream>>,
+    /// Como cada pedido de tela terminou.
+    screens_ended: Mutex<Vec<bool>>,
 }
 
 impl Handler for Screen {
@@ -82,6 +89,17 @@ impl Handler for Screen {
     }
     fn finished(&self, _: &Peer, _: &Incoming, saved: &[PathBuf], result: &Result<()>) {
         self.finished.lock().unwrap().push_back((saved.len(), result.as_ref().err().map(|e| e.to_string())));
+    }
+    fn screen(&self, _: &Peer, ask: &Ask) -> std::result::Result<Grant, Reason> {
+        if !self.show_screen {
+            return Err(Reason::Declined);
+        }
+        let (local, capture) = UnixStream::pair().unwrap();
+        *self.capture.lock().unwrap() = Some(capture);
+        Ok(Grant { control: ask.control, local })
+    }
+    fn screen_ended(&self, _: &Peer, _: &Ask, result: &Result<()>) {
+        self.screens_ended.lock().unwrap().push(result.is_ok());
     }
     fn forgotten(&self, _: &Peer) {
         self.forgotten.store(true, Ordering::SeqCst);
@@ -254,6 +272,108 @@ fn conversa_e_arquivos_nos_dois_sentidos_da_mesma_conexao() {
     assert!(fs::read(dir.0.join("cel-dl/foto.jpg")).unwrap() == data);
     assert_eq!(count(&pc_dl), 3, "sem .parcial sobrando");
     wait("aviso de fim", || pc.screen.finished.lock().unwrap().pop_front() == Some((2, None)));
+}
+
+/// O próximo pacote local de controle, já lido.
+fn control(local: &UnixStream) -> Control {
+    let (kind, body) = screen::read_packet(local).unwrap();
+    assert_eq!(kind, screen::CONTROL);
+    serde_json::from_slice(&body).unwrap()
+}
+
+#[test]
+fn tela_so_para_aparelho_da_pessoa_com_toques_e_fim_dos_dois_lados() {
+    let dir = Dir::new("tela");
+    let show = || Screen { show_screen: true, ..Screen::default() };
+    let (pc, phone, session, _) = paired(&dir, show(), Screen::default());
+    let ask = |control: bool, cancel: &CancelToken| {
+        let (local, window) = UnixStream::pair().unwrap();
+        let (session, cancel) = (session.clone(), cancel.clone());
+        (window, std::thread::spawn(move || session.view_screen(control, &cancel, &local)))
+    };
+
+    // Pareado, mas de outra pessoa: nem pergunta.
+    let (_window, result) = ask(true, &CancelToken::default());
+    assert!(matches!(result.join().unwrap(), Err(Error::Refused(Reason::NotMine))));
+    assert!(pc.screen.screens_ended.lock().unwrap().is_empty());
+    pc.node.peers().update(&phone.id(), |p| p.mine = true).unwrap();
+
+    let (window, result) = ask(true, &CancelToken::default());
+    assert_eq!(control(&window), Control::Start { control: true });
+    let capture = pc.screen.capture.lock().unwrap().take().unwrap();
+    screen::write_control(&capture, &Control::Size { width: 1280, height: 720 }).unwrap();
+    assert_eq!(control(&window), Control::Size { width: 1280, height: 720 });
+    // Uma imagem grande chega inteira, e muitas seguidas não travam.
+    let image: Vec<u8> = (0..300_000u32).map(|i| (i % 253) as u8).collect();
+    for _ in 0..50 {
+        screen::write_packet(&capture, screen::VIDEO_KEY, &image).unwrap();
+        assert!(screen::read_packet(&window).unwrap() == (screen::VIDEO_KEY, image.clone()));
+    }
+    let touch = Input::Touch { phase: Phase::Down, x: 0.25, y: 0.5 };
+    screen::write_control(&window, &Control::Input(touch.clone())).unwrap();
+    // Um toque fora da tela não passa.
+    screen::write_control(&window, &Control::Input(Input::Secondary { x: 7.0, y: 0.0 })).unwrap();
+    screen::write_control(&window, &Control::Input(Input::Text { text: "olá".into() })).unwrap();
+    let next = || loop {
+        match control(&capture) {
+            Control::NeedKey => {}
+            other => break other,
+        }
+    };
+    assert_eq!(next(), Control::Input(touch));
+    assert_eq!(next(), Control::Input(Input::Text { text: "olá".into() }));
+
+    // O controle pode ser desligado e religado no meio.
+    for on in [false, true] {
+        screen::write_control(&capture, &Control::Start { control: on }).unwrap();
+        assert_eq!(control(&window), Control::Start { control: on });
+    }
+
+    // Quem mostra encerra: quem vê é avisado.
+    drop(capture);
+    assert!(result.join().unwrap().is_err());
+    wait("fim no PC", || pc.screen.screens_ended.lock().unwrap().len() == 1);
+
+    // Quem vê fecha a janela: a captura termina.
+    let (window, result) = ask(false, &CancelToken::default());
+    assert_eq!(control(&window), Control::Start { control: false });
+    let capture = pc.screen.capture.lock().unwrap().take().unwrap();
+    // Quem só pediu para ver não passa a controlar, nem se a captura disser.
+    screen::write_control(&capture, &Control::Start { control: true }).unwrap();
+    assert_eq!(control(&window), Control::Start { control: false });
+    screen::write_control(&window, &Control::Input(Input::Key { key: "home".into() })).unwrap();
+    drop(window);
+    assert!(result.join().unwrap().is_err());
+    while let Ok((_, body)) = screen::read_packet(&capture) {
+        assert_eq!(serde_json::from_slice::<Control>(&body).unwrap(), Control::NeedKey);
+    }
+
+    // O mesmo com vídeo e toques passando: o fim pode ser notado na escrita, e o
+    // outro lado precisa saber do mesmo jeito.
+    for viewer_leaves in [true, false].repeat(10) {
+        let (window, result) = ask(true, &CancelToken::default());
+        assert_eq!(control(&window), Control::Start { control: true });
+        let capture = pc.screen.capture.lock().unwrap().take().unwrap();
+        let (source, hand) = (capture.try_clone().unwrap(), window.try_clone().unwrap());
+        let video = std::thread::spawn(move || while screen::write_packet(&source, screen::VIDEO_KEY, &[7; 20_000]).is_ok() {});
+        let drain = capture.try_clone().unwrap();
+        let taps = std::thread::spawn(move || while screen::read_packet(&drain).is_ok() {});
+        // Mouse rápido: só parte dos movimentos vai para a rede.
+        let tap = Control::Input(Input::Touch { phase: Phase::Move, x: 0.5, y: 0.5 });
+        let fingers = std::thread::spawn(move || while screen::write_control(&hand, &tap).is_ok() {});
+        for _ in 0..20 {
+            screen::read_packet(&window).unwrap();
+        }
+        let leaving = if viewer_leaves { &window } else { &capture };
+        leaving.shutdown(std::net::Shutdown::Both).unwrap();
+        wait("fim da captura", || video.is_finished() && taps.is_finished());
+        wait("fim de quem vê", || result.is_finished());
+        window.shutdown(std::net::Shutdown::Both).unwrap();
+        wait("fim dos toques", || fingers.is_finished());
+    }
+
+    // A conexão continua servindo para o resto.
+    session.send_text(&Session::new_text("oi").unwrap()).unwrap();
 }
 
 #[test]

@@ -5,6 +5,7 @@ class Computer {
     required this.name,
     required this.mine,
     required this.connected,
+    this.showsScreen = false,
     this.lastAddress,
   });
 
@@ -13,6 +14,7 @@ class Computer {
         name: json['name'] as String,
         mine: json['mine'] as bool,
         connected: json['connected'] as bool? ?? false,
+        showsScreen: json['screen'] as bool? ?? false,
         lastAddress: json['address'] as String?,
       );
 
@@ -22,6 +24,9 @@ class Computer {
   /// É da própria pessoa: os arquivos dele entram sem perguntar.
   final bool mine;
   final bool connected;
+
+  /// Sabe mostrar a tela dele.
+  final bool showsScreen;
 
   /// Último IP conhecido, sem a porta.
   final String? lastAddress;

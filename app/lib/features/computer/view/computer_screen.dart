@@ -6,6 +6,8 @@ import 'package:provider/provider.dart';
 
 import '../../../core/strings.dart';
 import '../../../data/repositories/link_repository.dart';
+import '../../../shared/watched_banner.dart';
+import '../../remote_screen/view/remote_screen.dart';
 import '../viewmodel/computer_view_model.dart';
 import 'timeline_tile.dart';
 
@@ -34,6 +36,17 @@ class _ComputerView extends StatefulWidget {
 class _ComputerViewState extends State<_ComputerView> {
   final _message = TextEditingController();
 
+  /// Esquecido (por este lado ou pelo outro), a conversa não existe mais:
+  /// volta para a lista. O view model avisou, e a tela foi refeita.
+  @override
+  void didUpdateWidget(_ComputerView old) {
+    super.didUpdateWidget(old);
+    if (widget.viewModel.computer != null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+    });
+  }
+
   @override
   void dispose() {
     _message.dispose();
@@ -46,7 +59,6 @@ class _ComputerViewState extends State<_ComputerView> {
   }
 
   Future<void> _forget(String name) async {
-    final navigator = Navigator.of(context);
     final yes = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -58,10 +70,7 @@ class _ComputerViewState extends State<_ComputerView> {
         ],
       ),
     );
-    if (yes ?? false) {
-      await widget.viewModel.forget();
-      navigator.pop();
-    }
+    if (yes ?? false) await widget.viewModel.forget();
   }
 
   @override
@@ -83,6 +92,14 @@ class _ComputerViewState extends State<_ComputerView> {
           ],
         ),
         actions: [
+          if (computer != null && computer.connected && computer.showsScreen)
+            IconButton(
+              onPressed: () => unawaited(
+                Navigator.push(context, MaterialPageRoute<void>(builder: (_) => RemoteScreen(id: computer.id))),
+              ),
+              icon: const Icon(Icons.screen_share_outlined),
+              tooltip: tr('See its screen', 'Ver a tela dele'),
+            ),
           if (computer != null)
             PopupMenuButton<VoidCallback>(
               onSelected: (action) => action(),
@@ -103,6 +120,7 @@ class _ComputerViewState extends State<_ComputerView> {
       body: SafeArea(
         child: Column(
           children: [
+            const WatchedBanner(),
             Expanded(
               child: items.isEmpty
                   ? Center(

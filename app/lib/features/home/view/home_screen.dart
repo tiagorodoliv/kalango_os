@@ -6,6 +6,8 @@ import 'package:provider/provider.dart';
 
 import '../../../core/strings.dart';
 import '../../../data/models/computer.dart';
+import '../../../data/repositories/screen_repository.dart';
+import '../../../shared/watched_banner.dart';
 import '../../computer/view/computer_screen.dart';
 import '../viewmodel/home_view_model.dart';
 import 'pairing_code_view.dart';
@@ -28,6 +30,9 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Último compartilhamento (ou falha) já mostrado.
   Object? _shown;
 
+  /// Pedido para ver esta tela cuja pergunta está aberta, e como fechá-la.
+  String? _screenAsked;
+
   @override
   void initState() {
     super.initState();
@@ -48,6 +53,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _onChange() {
+    final ask = _viewModel.screenAsk;
+    if (ask != null && ask.id != _screenAsked) unawaited(_answerScreen(ask));
     // A escolha do computador fica nesta tela: volta para ela se havia uma
     // conversa aberta.
     final arrived = _viewModel.shared ?? _viewModel.shareFailure;
@@ -58,6 +65,22 @@ class _HomeScreenState extends State<HomeScreen> {
       _asked = invite;
       unawaited(_acceptInvite(invite));
     }
+  }
+
+  /// Um computador quer ver este celular: pergunta por cima de tudo. O
+  /// Android pergunta de novo em seguida.
+  Future<void> _answerScreen(ScreenAsk ask) async {
+    _screenAsked = ask.id;
+    final name = _viewModel.computerName(ask.peer);
+    final control = ask.control && await _viewModel.controlActive();
+    if (!mounted) return;
+    final yes = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => _ScreenQuestion(viewModel: _viewModel, ask: ask, name: name, control: control),
+    );
+    // Nulo: quem pediu desistiu.
+    if (yes != null) await _viewModel.answerScreen(accept: yes, name: name);
   }
 
   /// O link pode ter vindo de qualquer lugar: sempre pergunta antes.
@@ -149,6 +172,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        const WatchedBanner(),
         if (sharing)
           ListTile(
             title: Text(tr('Send to', 'Enviar para')),
@@ -257,6 +281,68 @@ class _Logo extends StatelessWidget {
         filterQuality: FilterQuality.medium,
         // O nome já está escrito ao lado.
         excludeFromSemantics: true,
+      );
+}
+
+/// "PC quer ver esta tela"; fecha sozinha se o computador desistir.
+class _ScreenQuestion extends StatefulWidget {
+  const _ScreenQuestion({required this.viewModel, required this.ask, required this.name, required this.control});
+
+  final HomeViewModel viewModel;
+  final ScreenAsk ask;
+  final String name;
+
+  /// Vai poder controlar também.
+  final bool control;
+
+  @override
+  State<_ScreenQuestion> createState() => _ScreenQuestionState();
+}
+
+class _ScreenQuestionState extends State<_ScreenQuestion> {
+  bool _closed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.viewModel.addListener(_check);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+  }
+
+  @override
+  void dispose() {
+    widget.viewModel.removeListener(_check);
+    super.dispose();
+  }
+
+  void _check() {
+    if (widget.viewModel.screenAsk?.id != widget.ask.id) _close(null);
+  }
+
+  void _close(bool? answer) {
+    if (_closed || !mounted) return;
+    _closed = true;
+    Navigator.pop(context, answer);
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          title: Text(
+            widget.control
+                ? tr('Let ${widget.name} control this phone?', 'Deixar ${widget.name} controlar este celular?')
+                : tr('Show this screen to ${widget.name}?', 'Mostrar esta tela para ${widget.name}?'),
+          ),
+          content: Text(tr(
+            'Everything on the screen will be visible there until you stop. Android will ask once more.',
+            'Tudo o que estiver na tela vai aparecer lá até você parar. O Android vai perguntar mais uma vez.',
+          )),
+          actions: [
+            TextButton(onPressed: () => _close(false), child: Text(tr('No', 'Não'))),
+            FilledButton(onPressed: () => _close(true), child: Text(tr('Allow', 'Permitir'))),
+          ],
+        ),
       );
 }
 

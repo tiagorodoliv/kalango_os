@@ -8,8 +8,10 @@ import 'package:ffi/ffi.dart';
 import '../../core/link_failure.dart';
 
 typedef _CallC = Pointer<Utf8> Function(Pointer<Utf8>);
-typedef _NextC = Pointer<Utf8> Function(Uint32);
-typedef _NextDart = Pointer<Utf8> Function(int);
+typedef _ListenC = Uint32 Function();
+typedef _ListenDart = int Function();
+typedef _NextC = Pointer<Utf8> Function(Uint32, Uint32);
+typedef _NextDart = Pointer<Utf8> Function(int, int);
 typedef _FreeC = Void Function(Pointer<Utf8>);
 typedef _FreeDart = void Function(Pointer<Utf8>);
 
@@ -20,10 +22,12 @@ class _Native {
 
   _Native._(DynamicLibrary lib)
       : call = lib.lookupFunction<_CallC, _CallC>('kl_call'),
+        listen = lib.lookupFunction<_ListenC, _ListenDart>('kl_listen'),
         next = lib.lookupFunction<_NextC, _NextDart>('kl_next_event'),
         free = lib.lookupFunction<_FreeC, _FreeDart>('kl_free');
 
   final _CallC call;
+  final _ListenDart listen;
   final _NextDart next;
   final _FreeDart free;
 
@@ -48,8 +52,11 @@ String _call(String request) {
 
 void _listen(SendPort port) {
   final native = _Native();
+  final listener = native.listen();
   while (true) {
-    final event = native.take(native.next(1000));
+    final event = native.take(native.next(listener, 1000));
+    // O Android recriou a tela: quem escuta agora é a nova.
+    if (event == '{"e":"stop"}') return;
     if (event != null) port.send(event);
   }
 }
@@ -58,7 +65,7 @@ void _listen(SendPort port) {
 class FfiLinkDataSource {
   Stream<Map<String, dynamic>>? _events;
 
-  /// Avisos do núcleo (`{"e": ...}`); a escuta vive enquanto o app viver.
+  /// Avisos do núcleo (`{"e": ...}`); a escuta vive enquanto a tela viver.
   Stream<Map<String, dynamic>> get events => _events ??= _start();
 
   Stream<Map<String, dynamic>> _start() {

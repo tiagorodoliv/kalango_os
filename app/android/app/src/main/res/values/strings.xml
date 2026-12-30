@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="controle_resumo">Lets your computer control this phone</string>
+    <string name="controle_descricao">Lets your computer tap and type on this phone while you show the screen to it in KalangOS Link. You accept every time, and can stop whenever you want. Nothing on the screen is read or stored.</string>
+</resources>

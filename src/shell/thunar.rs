@@ -12,6 +12,9 @@
 //! `exo-open --launch TerminalEmulator`, que no Xfce 4.20 precisa do pacote
 //! `xfce4-helpers` e, sem ele, falha calada. O shell troca esse comando pelo
 //! foot ([`TERMINAL_COMMAND`]); ações que a pessoa mudou ficam como estão.
+//!
+//! "Enviar para um aparelho" chama `kalango-shell --enviar`
+//! ([`crate::shell::devices`]).
 
 use std::fs;
 use std::path::PathBuf;
@@ -20,6 +23,9 @@ use crate::common::i18n::tr;
 
 /// Identificador da ação no `uca.xml` (para não repetir).
 const UNIQUE_ID: &str = "kalango-papel-de-parede";
+
+/// Identificador da ação "Enviar para um aparelho" (Dispositivos).
+const SEND_ID: &str = "kalango-enviar-aparelho";
 
 /// Comando do "Abrir terminal aqui" no padrão do Debian (não funciona aqui).
 const EXO_TERMINAL: &str = "exo-open --working-directory %f --launch TerminalEmulator";
@@ -60,10 +66,22 @@ fn action_xml() -> String {
     )
 }
 
-/// `uca.xml` com a ação acrescentada antes de `</actions>`, ou `None` se ela
-/// já está lá (ou o arquivo não tem a lista de ações).
-pub fn with_action(xml: &str, action: &str) -> Option<String> {
-    if xml.contains(UNIQUE_ID) {
+/// XML da ação "Enviar para um aparelho" (arquivos de qualquer tipo).
+fn send_action_xml() -> String {
+    format!(
+        "<action>\n\t<icon>phone</icon>\n\t<name>{}</name>\n\t<submenu></submenu>\n\
+         \t<unique-id>{SEND_ID}</unique-id>\n\t<command>kalango-shell --enviar %F</command>\n\
+         \t<description>{}</description>\n\t<range>*</range>\n\t<patterns>*</patterns>\n\
+         \t<audio-files/>\n\t<image-files/>\n\t<other-files/>\n\t<text-files/>\n\t<video-files/>\n</action>\n",
+        tr("Send to a device", "Enviar para um aparelho"),
+        tr("Send to your phone or another computer", "Mandar para o seu celular ou outro computador"),
+    )
+}
+
+/// `uca.xml` com a ação `id` acrescentada antes de `</actions>`, ou `None` se
+/// ela já está lá (ou o arquivo não tem a lista de ações).
+pub fn with_action(xml: &str, id: &str, action: &str) -> Option<String> {
+    if xml.contains(id) {
         return None;
     }
     let at = xml.rfind("</actions>")?;
@@ -77,16 +95,20 @@ fn user_file() -> Option<PathBuf> {
     Some(base.join("Thunar/uca.xml"))
 }
 
-/// Garante a ação no `uca.xml` da pessoa e o terminal no foot (área de
+/// Garante as ações no `uca.xml` da pessoa e o terminal no foot (área de
 /// trabalho, ao entrar).
-pub fn ensure_wallpaper_action() {
+pub fn ensure_actions() {
     let Some(path) = user_file() else { return };
     let xml = fs::read_to_string(&path)
         .or_else(|_| fs::read_to_string("/etc/xdg/Thunar/uca.xml"))
         .unwrap_or_else(|_| "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<actions>\n</actions>\n".into());
-    let fixed = with_foot_terminal(&xml);
-    let base = fixed.as_deref().unwrap_or(&xml);
-    let Some(new) = with_action(base, &action_xml()).or(fixed) else { return };
+    let mut new = with_foot_terminal(&xml).unwrap_or_else(|| xml.clone());
+    for (id, action) in [(UNIQUE_ID, action_xml()), (SEND_ID, send_action_xml())] {
+        new = with_action(&new, id, &action).unwrap_or(new);
+    }
+    if new == xml {
+        return;
+    }
     if let Some(dir) = path.parent() {
         let _ = fs::create_dir_all(dir);
     }
@@ -103,11 +125,14 @@ mod tests {
     fn acrescenta_a_acao_uma_vez() {
         let xml = "<?xml version=\"1.0\"?>\n<actions>\n<action><name>Abrir terminal</name></action>\n</actions>\n";
         let a = action_xml();
-        let novo = with_action(xml, &a).unwrap();
+        let novo = with_action(xml, UNIQUE_ID, &a).unwrap();
         assert!(novo.contains("Abrir terminal") && novo.contains(UNIQUE_ID));
         assert!(novo.trim_end().ends_with("</actions>"));
-        assert_eq!(with_action(&novo, &a), None);
-        assert_eq!(with_action("lixo", &a), None);
+        assert_eq!(with_action(&novo, UNIQUE_ID, &a), None);
+        assert_eq!(with_action("lixo", UNIQUE_ID, &a), None);
+        // A de enviar entra junto, sem tirar a outra.
+        let dois = with_action(&novo, SEND_ID, &send_action_xml()).unwrap();
+        assert!(dois.contains(UNIQUE_ID) && dois.contains("--enviar %F"));
     }
 
     #[test]

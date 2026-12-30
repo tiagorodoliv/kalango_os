@@ -639,6 +639,50 @@ fn main() {
         ui.set_screen(Screen::Desktop);
     }
 
+    // Dispositivos: sem aparelho, número para comparar, lista e um aparelho.
+    #[cfg(target_os = "linux")]
+    {
+        use kalango_os::{DeviceEntry, DeviceJob, DeviceMessage, Devices};
+        let d = ui.global::<Devices>();
+        let jobs = vec![DeviceJob { number: 1, name: "ferias.mp4".into(), progress: 0.4 }];
+        let phone = DeviceEntry {
+            id: "a".into(),
+            name: "Redmi 9T".into(),
+            phone: true,
+            mine: true,
+            connected: true,
+            screen: true,
+            jobs: slint::ModelRc::new(slint::VecModel::from(jobs)),
+        };
+        let pc = DeviceEntry { id: "b".into(), name: "Notebook".into(), phone: false, connected: false, ..phone.clone() };
+        d.set_available(true);
+        d.set_computer_name("kalango".into());
+        d.set_pairing(true);
+        ui.set_settings_page(16);
+        ui.set_screen(Screen::Settings);
+        save(&window, &out.join("config_dispositivos_vazia.png"));
+        d.set_code("482 193".into());
+        d.set_code_name("Redmi 9T".into());
+        save(&window, &out.join("config_dispositivos_numero.png"));
+        d.set_code("".into());
+        d.set_list(slint::ModelRc::new(slint::VecModel::from(vec![phone.clone(), pc])));
+        d.set_just_paired("a".into());
+        d.set_just_paired_name("Redmi 9T".into());
+        save(&window, &out.join("config_dispositivos_lista.png"));
+        d.set_just_paired("".into());
+        let messages = vec![
+            DeviceMessage { text: "https://kalangos.org".into(), time: "19:38".into(), outgoing: true },
+            DeviceMessage { text: "Chegou aqui, obrigado! Vou abrir no computador daqui a pouco e te aviso se faltar alguma coisa da lista.".into(), time: "19:40".into(), outgoing: false },
+        ];
+        d.set_device(phone);
+        d.set_messages(slint::ModelRc::new(slint::VecModel::from(messages)));
+        d.set_current("a".into());
+        save(&window, &out.join("config_dispositivos_aparelho.png"));
+        d.set_current("".into());
+        ui.set_settings_page(2);
+        ui.set_screen(Screen::Desktop);
+    }
+
     // Variações de tema para conferir a troca ao vivo.
     let theme = ui.global::<Theme>();
     theme.set_accent_index(1);

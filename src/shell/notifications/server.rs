@@ -355,7 +355,10 @@ impl Daemon {
         let critical = notice.critical;
         self.history.insert(0, notice);
         while self.history.len() > MAX_HISTORY {
-            if let Some(old) = self.history.pop() {
+            // A mais antiga que não esteja num balão crítico.
+            let last = self.history.iter().rposition(|n| !n.critical).unwrap_or(self.history.len() - 1);
+            {
+                let old = self.history.remove(last);
                 if is_own_image(&old.icon) {
                     let _ = std::fs::remove_file(&old.icon);
                 }
@@ -373,7 +376,12 @@ impl Daemon {
                 Some(Instant::now() + DEFAULT_BANNER)
             };
             self.banners.insert(0, Banner { id: inc.id, until });
-            self.banners.truncate(MAX_BANNERS);
+            // As críticas (como "estão vendo esta tela") não cedem a vez.
+            while self.banners.len() > MAX_BANNERS {
+                let critical = |b: &Banner| self.history.iter().any(|n| n.id == b.id && n.critical);
+                let last = self.banners.iter().rposition(|b| !critical(b)).unwrap_or(self.banners.len() - 1);
+                self.banners.remove(last);
+            }
         } else if inc.transient {
             // Passageira e sem balão: não fica nem na lista.
             self.forget(inc.id);

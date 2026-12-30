@@ -40,6 +40,11 @@ wayland-client = "0.31"
 wayland-protocols = { version = "0.32", features = ["client", "staging", "unstable"] }
 # Janelas abertas (wlr-foreign-toplevel): dock e Alt+Tab (src/shell/toplevels.rs).
 wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+# Teclado virtual: escrever o que veio do celular (src/shell/remote.rs).
+wayland-protocols-misc = { version = "0.3", features = ["client"] }
+# Ligação com celulares e outros computadores (src/shell/devices.rs).
+kalango-link = { path = "link" }
+serde_json = "1"
 # Servidor de notificações (org.freedesktop.Notifications, src/shell/notifications/).
 # A mesma versão que o backend winit do Slint já traz; "blocking-api" só liga
 # código nas macros dele.

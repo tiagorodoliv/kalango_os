@@ -26,6 +26,8 @@ pub mod names;
 pub mod node;
 pub mod pairing;
 pub mod peers;
+#[cfg(unix)]
+pub mod screen;
 pub mod session;
 pub mod transfer;
 

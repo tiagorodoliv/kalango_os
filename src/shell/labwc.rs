@@ -342,6 +342,9 @@ const MEDIA_KEYS: &str = r#"    <!-- Teclas de mídia (kalango-midia): volume, b
 /// Tecla de e-mail: abre o programa de e-mail padrão.
 const MAIL_KEY: &str = "    <keybind key=\"XF86Mail\"><action name=\"Execute\" command=\"xdg-email\" /></keybind>\n";
 
+/// Super+Esc encerra a tela vista por outro aparelho (src/shell/devices.rs).
+const STOP_SCREEN_KEY: &str = "    <keybind key=\"W-Escape\"><action name=\"Execute\" command=\"kalango-shell --parar-tela\" /></keybind>\n";
+
 /// Regra da ferramenta de captura (como a do calendário).
 const CAPTURE_RULE: &str = r#"    <windowRule identifier="kalango-captura"
                 serverDecoration="no"
@@ -427,6 +430,12 @@ fn ensure_capture(xml: &str) -> String {
                 xml[..at].trim_end_matches(' '),
                 &xml[at..]
             );
+        }
+    }
+    // Super+Esc: parar de mostrar a tela a outro aparelho.
+    if !xml.contains("--parar-tela") {
+        if let Some(at) = xml.rfind("</keyboard>") {
+            xml = format!("{}{STOP_SCREEN_KEY}  {}", xml[..at].trim_end_matches(' '), &xml[at..]);
         }
     }
     if !xml.contains("<windowRule identifier=\"kalango-captura\"") {

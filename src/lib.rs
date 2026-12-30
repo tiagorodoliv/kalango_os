@@ -86,6 +86,8 @@ pub fn build_mode(mode: Mode) -> Result<(AppWindow, Vec<slint::Timer>), slint::P
     timers.extend(crate::settings::shortcuts::install(&ui, mode));
     timers.extend(crate::settings::pointer::install(&ui, mode));
     #[cfg(target_os = "linux")]
+    timers.extend(settings::devices::install(&ui, mode));
+    #[cfg(target_os = "linux")]
     timers.extend(shell::trash::install(&ui, mode));
     #[cfg(target_os = "linux")]
     timers.extend(shell::desktop_icons::install(&ui, mode));
@@ -111,11 +113,13 @@ pub fn build_mode(mode: Mode) -> Result<(AppWindow, Vec<slint::Timer>), slint::P
     }
     timers.extend(power::install(&ui, mode));
     if mode == Mode::Desktop && native {
-        shell::thunar::ensure_wallpaper_action();
+        shell::thunar::ensure_actions();
         crate::settings::terminal::ensure_palette();
         shell::integrity::start();
         shell::firewall::start();
         shell::update::start();
+        #[cfg(target_os = "linux")]
+        shell::devices::start();
         // Já ao entrar: a ativação do D-Bus também o abriria na primeira
         // notificação, mas assim nenhum outro servidor instalado pega o nome.
         shell::notifications::spawn_server();
@@ -311,6 +315,28 @@ pub fn run() -> Result<(), slint::PlatformError> {
     if std::env::args().any(|a| a == shell::notifications::SERVER_ARG) {
         shell::notifications::server::run();
         return Ok(());
+    }
+    // Dispositivos: serviço que atende os celulares e "Enviar para um
+    // aparelho" do Thunar, os dois sem janela própria (src/shell/devices.rs).
+    #[cfg(target_os = "linux")]
+    {
+        let args: Vec<String> = std::env::args().collect();
+        if args.iter().any(|a| a == shell::devices::SERVICE_ARG) {
+            shell::devices::run();
+            return Ok(());
+        }
+        if args.get(1).is_some_and(|a| a == shell::devices::SEND_ARG) {
+            shell::devices::send_cli(&args[2..]);
+            return Ok(());
+        }
+        if args.iter().any(|a| a == shell::devices::STOP_ARG) {
+            shell::devices::stop_screen();
+            return Ok(());
+        }
+        // Janela com a tela de um aparelho (src/shell/screen_view.rs).
+        if let Some(device) = args.iter().find_map(|a| a.strip_prefix(shell::screen_view::VIEW_ARG)) {
+            return shell::screen_view::run(device);
+        }
     }
     let mode = Mode::from_args(std::env::args());
     // Alt+Tab: o atalho só manda o pedido ao processo aberto (rápido, sem

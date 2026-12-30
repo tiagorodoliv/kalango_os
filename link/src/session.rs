@@ -36,6 +36,8 @@ pub(crate) const REPLY: Duration = Duration::from_secs(30);
 /// Pedaços de arquivo em trânsito por pedido (cerca de 4 MB): quem recebe
 /// nunca guarda mais que isso na memória, mesmo com o disco lento.
 pub(crate) const WINDOW: usize = 64;
+/// Fila de um pedido: a janela e as mensagens que acompanham os dados.
+const QUEUE: usize = WINDOW + 8;
 /// Ofertas do mesmo aparelho atendidas ao mesmo tempo.
 const MAX_INCOMING: usize = 4;
 
@@ -58,8 +60,9 @@ impl CancelToken {
         let _ = self.0.compare_exchange(0, 2, Ordering::SeqCst, Ordering::SeqCst);
     }
 
-    fn by_us(&self) -> bool {
-        self.0.load(Ordering::SeqCst) == 1
+    /// Cancelado por este lado e o outro ainda não sabe (só diz sim uma vez).
+    fn must_tell(&self) -> bool {
+        self.0.compare_exchange(1, 3, Ordering::SeqCst, Ordering::SeqCst).is_ok()
     }
 }
 
@@ -175,6 +178,12 @@ impl Session {
         transfer::send(&self.request(cancel.clone())?, paths, progress)
     }
 
+    /// Vê a tela do outro aparelho (ver [`crate::screen`]); bloqueia até o fim.
+    #[cfg(unix)]
+    pub fn view_screen(&self, control: bool, cancel: &CancelToken, local: &std::os::unix::net::UnixStream) -> Result<()> {
+        crate::screen::view(&self.request(cancel.clone())?, control, local)
+    }
+
     pub(crate) fn send(&self, id: u32, message: &Message) -> Result<()> {
         self.write(|tx| tx.message(id, message))
     }
@@ -197,12 +206,11 @@ impl Session {
     /// Abre um pedido deste lado.
     fn request(&self, cancel: CancelToken) -> Result<Request> {
         let id = self.0.next_id.fetch_add(2, Ordering::SeqCst);
-        self.register(id, cancel)
+        self.register(id, cancel, QUEUE)
     }
 
-    fn register(&self, id: u32, cancel: CancelToken) -> Result<Request> {
-        // A folga é para as mensagens que acompanham os dados.
-        let (queue, events) = sync_channel(WINDOW + 8);
+    fn register(&self, id: u32, cancel: CancelToken, room: usize) -> Result<Request> {
+        let (queue, events) = sync_channel(room);
         lock(&self.0.requests).as_mut().ok_or(Error::Closed)?.insert(id, Entry { queue, cancel: cancel.clone() });
         Ok(Request { session: self.clone(), id, events, cancel })
     }
@@ -302,11 +310,28 @@ impl Session {
                 let Some(slot) = Slot::take(node, &peer) else {
                     return self.reply(id, Message::Refuse { reason: Reason::Busy });
                 };
-                let request = self.register(id, offer.cancel.clone())?;
+                let request = self.register(id, offer.cancel.clone(), QUEUE)?;
                 let handler = handler.clone();
                 thread::Builder::new().name("link-recebendo".into()).spawn(move || {
                     let _slot = slot;
                     transfer::receive(&request, &peer, &offer, handler.as_ref());
+                })?;
+                Ok(())
+            }
+            #[cfg(unix)]
+            Message::Screen { control } => {
+                let peer = self.still_paired(node)?;
+                if !peer.mine {
+                    return self.reply(id, Message::Refuse { reason: Reason::NotMine });
+                }
+                let Some(slot) = Slot::take(node, &peer) else {
+                    return self.reply(id, Message::Refuse { reason: Reason::Busy });
+                };
+                let request = self.register(id, CancelToken::default(), crate::screen::INPUTS)?;
+                let handler = handler.clone();
+                thread::Builder::new().name("link-tela".into()).spawn(move || {
+                    let _slot = slot;
+                    crate::screen::host(&request, &peer, control, handler.as_ref());
                 })?;
                 Ok(())
             }
@@ -354,6 +379,24 @@ impl Drop for Slot {
     }
 }
 
+/// Só o envio de um [`Request`], para outra thread.
+#[cfg(unix)]
+pub(crate) struct RequestSender {
+    session: Session,
+    id: u32,
+}
+
+#[cfg(unix)]
+impl RequestSender {
+    pub fn send(&self, message: &Message) -> Result<()> {
+        self.session.send(self.id, message)
+    }
+
+    pub fn send_data(&self, data: &[u8]) -> Result<()> {
+        self.session.write(|tx| tx.data(self.id, data))
+    }
+}
+
 /// Um pedido em andamento, visto pela thread que cuida dele.
 pub(crate) struct Request {
     session: Session,
@@ -371,15 +414,31 @@ impl Request {
         self.session.write(|tx| tx.data(self.id, data))
     }
 
+    #[cfg(unix)]
+    pub fn sender(&self) -> RequestSender {
+        RequestSender { session: self.session.clone(), id: self.id }
+    }
+
+    #[cfg(unix)]
+    pub fn cancel_token(&self) -> CancelToken {
+        self.cancel.clone()
+    }
+
     /// Erro se alguém cancelou; se foi este lado, avisa o outro.
     pub fn check(&self) -> Result<()> {
         if !self.cancel.is_cancelled() {
             return Ok(());
         }
-        if self.cancel.by_us() {
+        if self.cancel.must_tell() {
             let _ = self.send(&Message::Cancel);
         }
         Err(Error::Cancelled)
+    }
+
+    /// Desiste por este lado e avisa o outro, se nenhum dos dois encerrou antes.
+    pub fn give_up(&self) {
+        self.cancel.cancel();
+        let _ = self.check();
     }
 
     /// O que já chegou, sem esperar.
@@ -394,7 +453,7 @@ impl Request {
             let left = deadline.saturating_duration_since(Instant::now());
             if left.is_zero() {
                 // O outro lado pode fechar a pergunta que ainda mostra.
-                let _ = self.send(&Message::Cancel);
+                self.give_up();
                 return Err(Error::Timeout);
             }
             // Fatias curtas para notar o cancelamento.

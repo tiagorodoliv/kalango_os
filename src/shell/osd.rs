@@ -150,6 +150,12 @@ struct Look {
     margin: i32,
 }
 
+/// Cor de destaque e tema claro da Aparência, para as janelas sem o global `Theme`.
+pub fn colors() -> (slint::Color, bool) {
+    let look = look();
+    (look.accent, look.light)
+}
+
 /// Lê o `aparencia.conf` (só as chaves que o aviso usa).
 fn look() -> Look {
     let text = std::env::var_os("XDG_CONFIG_HOME")

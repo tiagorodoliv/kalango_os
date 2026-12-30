@@ -2023,3 +2023,135 @@ msgstr "Editar VPN"
 
 msgid "Unchanged"
 msgstr "Sem alteração"
+
+msgid "Out of reach"
+msgstr "Fora de alcance"
+
+msgid "Connect your phone"
+msgstr "Conecte seu celular"
+
+msgid "Devices works in the KalangOS session."
+msgstr "Dispositivos funciona na sessão do KalangOS."
+
+msgid "Devices"
+msgstr "Dispositivos"
+
+msgid "Visible as {} to your devices"
+msgstr "Seus aparelhos veem este computador como {}"
+
+msgid "Your phone can't find this computer"
+msgstr "O celular não encontra este computador"
+
+msgid "Devices could not start. Turn it off and on again."
+msgstr "Não foi possível iniciar. Desligue e ligue de novo."
+
+msgid "The firewall is blocking your devices."
+msgstr "O firewall está bloqueando seus aparelhos."
+
+msgid "Is the number the same on both?"
+msgstr "O número é igual nos dois?"
+
+msgid "No"
+msgstr "Não"
+
+msgid "Yes, it's the same"
+msgstr "Sim, é igual"
+
+msgid "{} is connected"
+msgstr "{} está conectado"
+
+msgid "Whose device is this?"
+msgstr "De quem é este aparelho?"
+
+msgid "Your own devices send files without asking."
+msgstr "Os seus enviam arquivos sem perguntar."
+
+msgid "Mine"
+msgstr "Meu"
+
+msgid "Someone else's"
+msgstr "De outra pessoa"
+
+msgid "1. Open KalangOS Link on your phone, on the same network as this computer."
+msgstr "1. Abra o KalangOS Link no celular, na mesma rede deste computador."
+
+msgid "2. Tap {}. It shows up on its own."
+msgstr "2. Toque em {}. Ele aparece sozinho."
+
+msgid "3. Check that the number is the same here and there."
+msgstr "3. Confira se o número é igual aqui e lá."
+
+msgid "Waiting for your phone..."
+msgstr "Esperando o celular..."
+
+msgid "Starting..."
+msgstr "Iniciando..."
+
+msgid "Connect another device"
+msgstr "Conectar outro aparelho"
+
+msgid "Devices talk directly to each other, encrypted. Nothing goes through servers."
+msgstr "Os aparelhos falam direto um com o outro, com criptografia. Nada passa por servidores."
+
+msgid "Open KalangOS Link on it. What you send now goes when it connects."
+msgstr "Abra o KalangOS Link nele. O que você enviar agora vai quando ele conectar."
+
+msgid "Whose device is this"
+msgstr "De quem é este aparelho"
+
+msgid "Its files arrive without asking"
+msgstr "Os arquivos dele chegam sem perguntar"
+
+msgid "Asks before receiving files"
+msgstr "Pergunta antes de receber arquivos"
+
+msgid "Send files"
+msgstr "Enviar arquivos"
+
+msgid "SENDING"
+msgstr "ENVIANDO"
+
+msgid "Waiting"
+msgstr "Aguardando"
+
+msgid "MESSAGES"
+msgstr "MENSAGENS"
+
+msgid "Send a link, a note or a code to yourself."
+msgstr "Mande um link, uma anotação ou um código para você."
+
+msgid "Message"
+msgstr "Mensagem"
+
+msgid "Send"
+msgstr "Enviar"
+
+msgid "Forget device"
+msgstr "Esquecer aparelho"
+
+msgid "You will need to connect it again."
+msgstr "Será preciso conectar de novo."
+
+msgid "Connected now"
+msgstr "Conectado"
+
+msgid "Show its screen"
+msgstr "Ver a tela dele"
+
+msgid "Back"
+msgstr "Voltar"
+
+msgid "Home"
+msgstr "Início"
+
+msgid "Recent apps"
+msgstr "Apps recentes"
+
+msgid "Only viewing"
+msgstr "Só vendo"
+
+msgid "Only viewing. To control it, turn on control in the app."
+msgstr "Só vendo. Para mexer nele, ligue o controle no app do celular."
+
+msgid "Try again"
+msgstr "Tentar de novo"

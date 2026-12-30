@@ -131,6 +131,7 @@ if [ -z "$DEB_PRONTO" ]; then
 	rsync -a --delete \
 		--include='/Cargo.toml' --include='/Cargo.lock' --include='/build.rs' \
 		--include='/src/***' --include='/ui/***' --include='/lang/***' \
+		--exclude='/link/target' --include='/link/***' \
 		--include='/distro/' --include='/distro/codinomes' --exclude='*' \
 		"$ROOT/" "$BUILDER/work/shell/"
 	no_builder "cd /work/shell && cargo build --release --locked"

@@ -1,0 +1,21 @@
+#!/bin/sh
+# Portas dos Dispositivos (KalangOS Link) no firewall, só para a rede local.
+#
+#   kalango-firewall-dispositivos ligar | desligar
+#
+# Roda como root pelo pkexec, sem senha para quem está na sessão aberta
+# (política org.kalango.firewall-dispositivos): por isso as portas, a origem e
+# o nome são fixos aqui, e nada vem de quem chamou. As outras regras
+# continuam pedindo a senha do administrador (kalango-firewall).
+set -eu
+
+PORTAS=28740:28747/tcp
+
+case "${1:-}" in
+ligar) exec /usr/local/sbin/kalango-firewall permitir "$PORTAS" "KalangOS Link" local ;;
+desligar) exec /usr/local/sbin/kalango-firewall remover "$PORTAS" ;;
+*)
+	echo "uso: kalango-firewall-dispositivos ligar|desligar" >&2
+	exit 1
+	;;
+esac

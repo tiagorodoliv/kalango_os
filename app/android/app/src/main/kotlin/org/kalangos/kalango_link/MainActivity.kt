@@ -23,13 +23,14 @@ import java.util.concurrent.Executors
 /**
  * O que só o Android faz: nome do aparelho, escolher e publicar arquivos,
  * receber o que vem da folha de compartilhar e do QR code. A busca na rede
- * está em [Discovery].
+ * está em [Discovery] e a tela remota em [Screens].
  */
 class MainActivity : FlutterActivity() {
     private val main = Handler(Looper.getMainLooper())
     private val files = Executors.newSingleThreadExecutor()
     private var channel: MethodChannel? = null
     private var picking: MethodChannel.Result? = null
+    private var screens: Screens? = null
 
     /** O que chegou por intent antes de o app pedir. */
     private var pending: Map<String, Any?>? = null
@@ -37,6 +38,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        screens = Screens(this, messenger, flutterEngine.renderer)
         EventChannel(messenger, "kalangos/discovery").setStreamHandler(Discovery(applicationContext))
         channel = MethodChannel(messenger, "kalangos/device").apply {
             setMethodCallHandler { call, result ->
@@ -71,6 +73,17 @@ class MainActivity : FlutterActivity() {
         receive(intent)
     }
 
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        screens?.dispose()
+        screens = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        screens?.onPermission(requestCode)
+    }
+
     private fun <T> inBackground(result: MethodChannel.Result, work: () -> T) {
         files.execute {
             val answer = runCatching(work)
@@ -98,6 +111,7 @@ class MainActivity : FlutterActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
+        screens?.onResult(requestCode, resultCode, data)
         if (requestCode != PICK) return
         val result = picking ?: return
         picking = null

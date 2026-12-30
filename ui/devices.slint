@@ -1,0 +1,69 @@
+// Dispositivos (Configurações → Dispositivos): celulares e computadores
+// ligados a este. O Rust (`src/settings/devices.rs`) preenche a partir do
+// serviço (`src/shell/devices.rs`) e recebe as escolhas.
+
+/// Mensagem trocada com um aparelho.
+export struct DeviceMessage {
+    text: string,
+    time: string,
+    outgoing: bool,
+}
+
+/// Envio na fila ou em andamento.
+export struct DeviceJob {
+    number: int,
+    name: string,
+    /// 0 a 1; negativo = aguardando o aparelho.
+    progress: float,
+}
+
+/// Aparelho pareado.
+export struct DeviceEntry {
+    id: string,
+    name: string,
+    phone: bool,
+    mine: bool,
+    connected: bool,
+    /// Sabe mostrar a tela dele.
+    screen: bool,
+    jobs: [DeviceJob],
+}
+
+export global Devices {
+    /// Funciona nesta sessão (na sessão real do KalangOS).
+    in property <bool> available: false;
+    in-out property <bool> enabled: true;
+    /// O serviço não respondeu.
+    in property <bool> failed: false;
+    /// O firewall está ligado e não aceitou abrir a porta.
+    in property <bool> blocked: false;
+    in property <string> computer-name;
+    in property <[DeviceEntry]> list;
+    /// Este computador está visível para um aparelho novo.
+    in property <bool> pairing: false;
+    /// Número a comparar ("" = ninguém pedindo).
+    in property <string> code;
+    in property <string> code-name;
+    /// Aparelho que acabou de parear ("" = nenhum): de quem é?
+    in property <string> just-paired;
+    in property <string> just-paired-name;
+
+    /// A pessoa quer conectar mais um aparelho.
+    in-out property <bool> adding: false;
+    /// Aparelho aberto ("" = a lista) e os dados dele.
+    in-out property <string> current;
+    in property <DeviceEntry> device;
+    in property <[DeviceMessage]> messages;
+
+    callback set-enabled(bool);
+    callback answer-code(bool);
+    callback set-mine(string, bool);
+    callback forget(string);
+    callback send-files(string);
+    /// Abre a janela com a tela do aparelho.
+    callback show-screen(string);
+    callback send-text(string, string);
+    callback cancel(string, int);
+    /// Mudou o que a página mostra: pedir o estado já.
+    callback refresh();
+}

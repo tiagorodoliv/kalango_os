@@ -474,8 +474,13 @@ pub(crate) fn own_exe() -> PathBuf {
 /// No Wayland um app não pode se pôr na frente sozinho; o `wlrctl` usa o
 /// protocolo de controle de janelas (wlr-foreign-toplevel), que o labwc tem.
 pub fn raise(mode: Mode) {
+    raise_app(mode.app_id());
+}
+
+/// Traz para a frente a janela com este `app_id`.
+pub fn raise_app(app_id: &str) {
     let _ = Command::new("wlrctl")
-        .args(["toplevel", "focus", &format!("app_id:{}", mode.app_id())])
+        .args(["toplevel", "focus", &format!("app_id:{app_id}")])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
