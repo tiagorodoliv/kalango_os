@@ -385,6 +385,9 @@ Comentários, docs e commits seguem as preferências globais do Tiago (pt-BR, Co
   `thunar_shortcuts_view_open`) e **Thunar próprio** `4.20.2-1+deb13u1+kalangoN` por `distro/thunar/gerar-deb.sh` (sudo,
   builder, como o labwc; saem 5 pacotes em `distro/out/thunar`, publicar os 5; a ISO leva thunar, thunar-data e
   libthunarx-3-0). Se o Debian publicar outra atualização do Thunar, a dele ganha: gerar de novo em cima dela.
+- **"Abrir terminal aqui" abria na pasta pessoal (2027-01-01):** o primeiro Ptyxis a abrir restaura a sessão anterior
+  (`~/.config/org.gnome.Ptyxis/session.gvariant`) e ignora `--new-window` e `--working-directory`. Com pasta e nenhum
+  Ptyxis aberto (`NameHasOwner` pelo `gdbus`), o `kalango-terminal` usa `-s` (instância separada, não restaura).
 - **Thunar "Abrir terminal aqui":** o padrão do Debian usa `exo-open --launch TerminalEmulator`, que no Xfce 4.20
   precisa do `xfce4-helpers` (não instalado) e falha calado; `shell::thunar` troca por `foot -D %f` no `uca.xml`.
 - **Proteção contra cascata (2026-11-17):** o `examples/snapshot`, rodado dentro da sessão (herdava

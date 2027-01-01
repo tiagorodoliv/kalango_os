@@ -56,6 +56,15 @@ if [ ! -e "$MARCA" ] && command -v gsettings >/dev/null 2>&1; then
 fi
 
 if [ -n "$PASTA" ]; then
-	exec ptyxis --new-window --working-directory="$PASTA" "$@"
+	# O primeiro Ptyxis a abrir restaura a sessão anterior e, com isso, ignora o
+	# --new-window e a pasta pedida (abria sempre na pasta pessoal). Sem nenhum
+	# aberto, "-s" (instância separada) não restaura nada e abre na pasta; com um
+	# aberto, a janela nova é dele mesmo.
+	SEPARADA=-s
+	case "$(gdbus call --session --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus \
+		--method org.freedesktop.DBus.NameHasOwner org.gnome.Ptyxis 2>/dev/null)" in
+	*true*) SEPARADA= ;;
+	esac
+	exec ptyxis $SEPARADA --new-window --working-directory="$PASTA" "$@"
 fi
 exec ptyxis --new-window "$@"

@@ -3,12 +3,6 @@
 # de instalar. Uma linha curta por novidade, embaixo de [pt] e de [en]
 # (cada marcador sozinho na linha).
 [pt]
-Veja e controle a tela do celular no computador: Configurações → Dispositivos → Ver a tela dele
-No KalangOS Link, veja e controle a tela do computador pelo celular
-Você aceita a cada vez, e Super+Esc para na hora
-Corrigido: a primeira notificação podia aparecer só como um traço
+Corrigido: "Abrir terminal aqui" abria na pasta pessoal quando não havia nenhum terminal aberto
 [en]
-See and control your phone's screen on the computer: Settings → Devices → Show its screen
-In KalangOS Link, see and control the computer's screen from the phone
-You accept every time, and Super+Esc stops it at once
-Fixed: the first notification could show up as just a thin line
+Fixed: "Open Terminal Here" opened in the home folder when no terminal was open
