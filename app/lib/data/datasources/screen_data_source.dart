@@ -32,6 +32,12 @@ class ScreenDataSource {
 
   Future<void> stop() => _invoke('stop');
 
+  /// [name] quer ver esta tela: notificação, se o app não está à vista.
+  Future<void> asked(String name) => _invoke('asked', name);
+
+  /// O pedido foi respondido ou acabou.
+  Future<void> askClosed() => _invoke('askClosed');
+
   /// O controle está ligado na Acessibilidade do Android.
   Future<bool> controlActive() async => await _invoke<bool>('controlActive') ?? false;
 

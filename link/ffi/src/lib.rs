@@ -6,12 +6,15 @@
 //! - [`kl_next_event`]: espera o próximo aviso (`{"e": ...}`);
 //! - [`kl_free`]: libera os textos devolvidos.
 //!
+//! No Android há também `Core.leave()`: a tela do app foi destruída.
+//!
 //! A resposta é `{"ok": valor}` ou `{"error": código, "detail": texto}`; os
 //! códigos estão em [`code`]. O estado é um por processo.
 
 use std::collections::{HashMap, VecDeque};
 use std::ffi::{c_char, CStr, CString};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
@@ -79,6 +82,10 @@ impl Events {
 }
 
 static EVENTS: Events = Events::new();
+/// A tela do app foi destruída e o processo continuou (a Acessibilidade do
+/// Android o segura). Ninguém responderia a um pedido: sem conexões, o outro
+/// aparelho diz "fora de alcance" em vez de esperar.
+static LEFT: AtomicBool = AtomicBool::new(false);
 /// Perguntas na tela esperando a resposta da pessoa.
 static QUESTIONS: LazyLock<Mutex<HashMap<String, Sender<bool>>>> = LazyLock::new(Mutex::default);
 /// Envios e recebimentos que podem ser cancelados.
@@ -132,6 +139,10 @@ impl Handler for AppHandler {
         false
     }
     fn connected(&self, session: &Session) {
+        // A ligação começou antes de a tela ser destruída.
+        if LEFT.load(Ordering::SeqCst) {
+            return session.close();
+        }
         emit(json!({ "e": "connected", "peer": session.peer().id() }));
     }
     fn disconnected(&self, peer: &Peer) {
@@ -210,7 +221,28 @@ impl Handler for AppHandler {
             *lock(&SCREEN_ANSWER) = None;
             drop(showing);
             emit(json!({ "e": "screen-ended", "peer": from.id(), "id": ask.id }));
+            if LEFT.load(Ordering::SeqCst) {
+                close_sessions();
+            }
         }
+    }
+}
+
+fn close_sessions() {
+    if let Some(app) = APP.get() {
+        app.node.close_sessions();
+    }
+}
+
+/// A tela do app foi destruída: para a escuta dela e encerra as conexões. Com
+/// este celular sendo mostrado (há o aviso com "Parar"), só no fim da sessão.
+#[cfg(target_os = "android")]
+fn leave() {
+    LEFT.store(true, Ordering::SeqCst);
+    EVENTS.listen();
+    let shown = lock(&SHOWING).is_some() && lock(&SCREEN_ANSWER).is_none();
+    if !shown {
+        close_sessions();
     }
 }
 
@@ -270,6 +302,7 @@ fn run(request: &Value) -> Result<Value> {
     let get = |key: &'static str| request[key].as_str().ok_or_else(|| bad(key));
     let op = get("op")?;
     if op == "open" {
+        LEFT.store(false, Ordering::SeqCst);
         if APP.get().is_none() {
             let platform = serde_json::from_value(request["platform"].clone()).unwrap_or(Platform::Unknown);
             let node = Node::open(&PathBuf::from(get("dir")?), get("name")?, DeviceKind::Phone, platform)?;
@@ -318,6 +351,16 @@ fn run(request: &Value) -> Result<Value> {
             }
             Ok(Value::Null)
         }
+        // O app voltou para a tela: o Android pode ter cortado as conexões sem
+        // avisar. Encerra as que não respondem.
+        "check" => {
+            std::thread::scope(|scope| {
+                for peer in node.peers().list().unwrap_or_default() {
+                    scope.spawn(move || node.live_session(&peer.id()));
+                }
+            });
+            Ok(Value::Null)
+        }
         "disconnect" => {
             if let Ok(s) = session() {
                 s.close();
@@ -344,7 +387,7 @@ fn run(request: &Value) -> Result<Value> {
         "screen-view" => {
             let local = take_fd(request)?;
             let (id, cancel) = (get("id")?, CancelToken::default());
-            let session = session()?;
+            let session = node.live_session(get("peer")?).ok_or(Error::Closed)?;
             lock(&TRANSFERS).insert(id.into(), cancel.clone());
             let result = session.view_screen(request["control"] == true, &cancel, &local);
             lock(&TRANSFERS).remove(id);
@@ -426,6 +469,13 @@ pub extern "C" fn kl_next_event(listener: u32, timeout_ms: u32) -> *mut c_char {
         Some(event) => to_c(&event),
         None => std::ptr::null_mut(),
     }
+}
+
+/// `org.kalangos.kalango_link.Core.leave()`: ver [`leave`].
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_org_kalangos_kalango_1link_Core_leave(_env: *mut std::ffi::c_void, _class: *mut std::ffi::c_void) {
+    let _ = std::panic::catch_unwind(leave);
 }
 
 /// Libera um texto devolvido por esta biblioteca.

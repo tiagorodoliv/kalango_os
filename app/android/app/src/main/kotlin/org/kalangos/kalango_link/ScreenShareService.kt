@@ -190,13 +190,10 @@ class ScreenShareService : Service() {
         val stop = PendingIntent.getService(
             this, 0, Intent(this, ScreenShareService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE,
         )
-        val open = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
-        )
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_tela)
             .setContentTitle(if (pt) "$name está vendo esta tela" else "$name is seeing this screen")
-            .setContentIntent(open)
+            .setContentIntent(AskNotice.openApp(this))
             .setOngoing(true)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .addAction(Notification.Action.Builder(null, if (pt) "Parar" else "Stop", stop).build())

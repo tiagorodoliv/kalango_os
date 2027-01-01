@@ -86,6 +86,17 @@ o cursor e o toque clica nele, porque os botões ficam pequenos demais para o
 dedo. Mover sem apertar é um `Touch` com `phase: move` sem `down` antes. O app
 desenha o próprio cursor, sem esperar o vídeo.
 
+**App fora da tela.** Com o controle ligado na Acessibilidade, o Android mantém o
+processo do app vivo depois de tirá-lo dos recentes, e sem ele corta a rede sem
+avisar. Nos dois casos o PC via uma conexão que ninguém atendia. Por isso:
+
+- a tela do app destruída encerra as conexões (`Core.leave`), menos durante uma
+  transmissão, que tem o próprio aviso com **Parar**;
+- em segundo plano o pedido vira uma notificação (`AskNotice`);
+- o PC pergunta se o celular responde (`Session::is_alive`, 3 s) antes de dizer
+  "Aceite o pedido", e o app faz o mesmo ao voltar para a tela;
+- há uma tela só do app (`singleTask`): os avisos do núcleo vão para a última.
+
 Teclas de `Input::Key` (o resto é ignorado):
 
 - escrever: `enter`, `tab`, `backspace`, `delete`, `escape`, `up`, `down`, `left`,

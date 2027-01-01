@@ -68,7 +68,13 @@ class LinkRepository {
 
   /// Abre o núcleo (uma vez) e começa a procurar e conectar.
   Future<void> start() async {
+    final again = _opening != null;
     await (_opening ??= _open());
+    if (again) {
+      // Fora da tela o Android corta as conexões sem avisar.
+      await _link.call('check');
+      await _reload();
+    }
     _discovery ??= _device.discover().listen(_onNearby, onError: (_) => _discovery = null);
     _timer ??= Timer.periodic(_retry, (_) => _connectAll());
     await _connectAll();

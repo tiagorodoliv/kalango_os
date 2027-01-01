@@ -980,13 +980,16 @@ fn view_screen(stream: &UnixStream, device: &str) {
         let _ = screen::write_packet(stream, screen::CONTROL, what.to_string().as_bytes());
     };
     let end = |why: &str| tell(json!({ "c": "end", "why": why }));
-    if let Some(peer) = APP.get().and_then(|a| a.node.peers().get(device).ok().flatten()) {
-        tell(json!({ "c": "about", "name": peer.name, "phone": is_phone(&peer) }));
-    }
     if !lock(&VIEWING).insert(device.into()) {
         return end("open");
     }
-    let why = match APP.get().and_then(|a| a.node.session(device)) {
+    // Só depois de ele responder: um celular suspenso parece conectado, e a
+    // janela pediria para aceitar num app que não está lá.
+    let session = APP.get().and_then(|a| a.node.live_session(device));
+    if let Some(peer) = APP.get().and_then(|a| a.node.peers().get(device).ok().flatten()) {
+        tell(json!({ "c": "about", "name": peer.name, "phone": is_phone(&peer) }));
+    }
+    let why = match session {
         None => "away",
         Some(session) if !session.supports("screen") => "old",
         Some(session) => match session.view_screen(true, &CancelToken::default(), stream) {

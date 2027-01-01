@@ -139,6 +139,26 @@ impl Node {
         lock(&self.0.sessions).iter().rev().find(|s| !s.is_closed() && s.peer().id() == id).cloned()
     }
 
+    /// Como [`Node::session`], mas confere que o outro lado responde; as que não
+    /// respondem são encerradas. Pode demorar alguns segundos.
+    pub fn live_session(&self, id: &str) -> Option<Session> {
+        loop {
+            let session = self.session(id)?;
+            if session.is_alive() {
+                return Some(session);
+            }
+            session.close();
+        }
+    }
+
+    /// Encerra todas as sessões; os pareamentos ficam.
+    pub fn close_sessions(&self) {
+        let open = lock(&self.0.sessions).clone();
+        for session in open {
+            session.close();
+        }
+    }
+
     /// Desfaz o pareamento: avisa o outro lado, se conectado, e corta as
     /// sessões na hora. `false` se o aparelho não estava pareado.
     pub fn forget(&self, id: &str) -> Result<bool> {

@@ -322,7 +322,9 @@ class _ScreenQuestionState extends State<_ScreenQuestion> {
   void _close(bool? answer) {
     if (_closed || !mounted) return;
     _closed = true;
-    Navigator.pop(context, answer);
+    // Esta pergunta, e não a de cima: fora da tela podem se juntar várias, e a
+    // vencida fecharia a nova.
+    Navigator.of(context).removeRoute(ModalRoute.of(context)!, answer);
   }
 
   @override

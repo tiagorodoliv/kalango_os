@@ -1,20 +1,21 @@
 package org.kalangos.kalango_link
 
 import android.Manifest
-import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.provider.Settings
+import androidx.lifecycle.Lifecycle
+import io.flutter.embedding.android.FlutterActivity
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.view.TextureRegistry
 
 /** Canal `kalangos/screen`: ver a tela de um computador e mostrar a deste celular. */
-class Screens(private val activity: Activity, messenger: BinaryMessenger, private val textures: TextureRegistry) {
+class Screens(private val activity: FlutterActivity, messenger: BinaryMessenger, private val textures: TextureRegistry) {
     private val channel = MethodChannel(messenger, "kalangos/screen").apply { setMethodCallHandler(::onCall) }
     private var player: ScreenPlayer? = null
 
@@ -49,6 +50,16 @@ class Screens(private val activity: Activity, messenger: BinaryMessenger, privat
             "share" -> share(call.arguments as String, result)
             "stop" -> {
                 ScreenShareService.stop()
+                result.success(null)
+            }
+            // Na tela, a pergunta já aparece no app.
+            "asked" -> {
+                val visible = activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+                if (!visible) AskNotice.show(activity, call.arguments as String)
+                result.success(null)
+            }
+            "askClosed" -> {
+                AskNotice.hide(activity)
                 result.success(null)
             }
             "controlActive" -> result.success(ControlService.active)
@@ -98,7 +109,7 @@ class Screens(private val activity: Activity, messenger: BinaryMessenger, privat
         if (request != CAPTURE) return
         val (name, result) = asking ?: return
         asking = null
-        if (code != Activity.RESULT_OK || data == null) {
+        if (code != android.app.Activity.RESULT_OK || data == null) {
             result.success(null)
         } else {
             ScreenShareService.start(activity, ScreenShareService.Request(code, data, name, result::success))
@@ -107,6 +118,7 @@ class Screens(private val activity: Activity, messenger: BinaryMessenger, privat
 
     /** A tela do app acabou; a captura, se houver, continua no serviço. */
     fun dispose() {
+        AskNotice.hide(activity)
         player?.stop()
         player = null
         asking?.second?.success(null)

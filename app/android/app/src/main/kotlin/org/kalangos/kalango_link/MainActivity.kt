@@ -11,6 +11,7 @@ import android.os.Looper
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.provider.Settings
+import android.util.Log
 import android.webkit.MimeTypeMap
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -37,6 +38,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        current = this
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         screens = Screens(this, messenger, flutterEngine.renderer)
         EventChannel(messenger, "kalangos/discovery").setStreamHandler(Discovery(applicationContext))
@@ -76,6 +78,11 @@ class MainActivity : FlutterActivity() {
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         screens?.dispose()
         screens = null
+        // Reaberto depressa, a tela nova nasce antes de esta acabar.
+        if (current === this) {
+            current = null
+            runCatching { Core.leave() }.onFailure { Log.w("KalangOSLink", "o núcleo não soube que o app fechou", it) }
+        }
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
@@ -216,6 +223,8 @@ class MainActivity : FlutterActivity() {
     }
 
     private companion object {
+        /** A tela que o núcleo atende. */
+        var current: MainActivity? = null
         const val PICK = 1
     }
 }

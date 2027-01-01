@@ -779,3 +779,24 @@ fn confirmacao_vazia_encerra_o_envio() {
     c.send_request(2, &Message::Ack { frames: 0 }).unwrap();
     assert!(matches!(sending.join().unwrap(), Err(Error::Protocol(_))));
 }
+
+/// O Android suspende o app sem fechar a conexão.
+#[test]
+fn celular_suspenso_nao_passa_por_conectado() {
+    let dir = Dir::new("suspenso");
+    let (pc, phone, session, _) = paired(&dir, Screen::default(), Screen::default());
+    let id = phone.id();
+    assert!(session.is_alive());
+    assert!(pc.node.live_session(&id).is_some());
+
+    // Conexão mais nova, que não responde a nada: sai, e fica a que responde.
+    let identity = Identity::load_or_create(&dir.0.join("celular")).unwrap();
+    let (_mute, _) = pc.raw(&identity, Intent::Session);
+    wait("a muda é a mais nova", || pc.node.session(&id).is_some_and(|s| !s.is_alive()));
+    assert!(pc.node.live_session(&id).unwrap().is_alive());
+
+    phone.close_sessions();
+    assert!(session.is_closed());
+    wait("o PC soube", || pc.node.session(&id).is_none());
+    assert!(pc.node.live_session(&id).is_none());
+}

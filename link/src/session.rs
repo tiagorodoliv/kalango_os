@@ -33,6 +33,8 @@ const DEAD: Duration = Duration::from_secs(60);
 const RECHECK: Duration = Duration::from_secs(2);
 /// Prazo para uma resposta automática do outro aparelho.
 pub(crate) const REPLY: Duration = Duration::from_secs(30);
+/// Prazo de [`Session::is_alive`].
+const PROBE: Duration = Duration::from_secs(3);
 /// Pedaços de arquivo em trânsito por pedido (cerca de 4 MB): quem recebe
 /// nunca guarda mais que isso na memória, mesmo com o disco lento.
 pub(crate) const WINDOW: usize = 64;
@@ -129,6 +131,16 @@ impl Session {
     /// A sessão terminou.
     pub fn is_closed(&self) -> bool {
         self.0.closed.load(Ordering::SeqCst)
+    }
+
+    /// Pergunta ao outro lado se ele ainda está lá; bloqueia até [`PROBE`]. Um
+    /// celular suspenso não avisa que saiu, e a sessão parece aberta por até
+    /// [`DEAD`].
+    pub fn is_alive(&self) -> bool {
+        // Todo aparelho, mesmo de uma versão antiga, responde a um pedido que
+        // não conhece dizendo que não conhece.
+        let Ok(request) = self.request(CancelToken::default()) else { return false };
+        request.send(&Message::Unsupported).is_ok() && request.next(Instant::now() + PROBE).is_ok()
     }
 
     /// Encerra a conexão; os pedidos em andamento falham com [`Error::Closed`].

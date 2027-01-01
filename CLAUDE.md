@@ -444,7 +444,8 @@ Comentários, docs e commits seguem as preferências globais do Tiago (pt-BR, Co
   `Request::give_up` (senão o outro lado seguia transmitindo). `uiautomator dump` desliga a Acessibilidade enquanto roda.
   **No app, o
   Android recria a tela sem encerrar o processo**: avisos do núcleo
-  só vão para o último `kl_listen`.
+  só vão para o último `kl_listen`. **E a Acessibilidade mantém o processo vivo depois de o app sair dos recentes**
+  (2027-01-01): sem tela, `Core.leave()` encerra as conexões; `Node::live_session` confere se o outro lado responde.
 - **Senhas e PIN (2026-11-16):** `/usr/local/lib/kalango/pam-kalango.sh ligar` (hook `0170` + postinst do pacote; prerm
   desfaz): desvia `/usr/share/pam-configs/unix` para `/usr/share/kalango/pam-unix.debian` (**fora** da pasta: o
   pam-auth-update lê todo arquivo de lá) e gera o nosso sem `obscure`, com `minlen=1` (o padrão do pam_unix é 6) e

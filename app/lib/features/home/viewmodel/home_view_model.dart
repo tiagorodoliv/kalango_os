@@ -14,7 +14,10 @@ class HomeViewModel extends ChangeNotifier {
   HomeViewModel(this._repository, this._screen) {
     _subscriptions = [
       _repository.changes.listen((_) => notifyListeners()),
-      _screen.changes.listen((_) => notifyListeners()),
+      _screen.changes.listen((_) {
+        _noticeAsk();
+        notifyListeners();
+      }),
     ];
   }
 
@@ -55,9 +58,20 @@ class HomeViewModel extends ChangeNotifier {
     }
   }
 
+  /// Pedido já avisado fora do app.
+  String? _noticed;
+
+  void _noticeAsk() {
+    final ask = _screen.ask;
+    if (ask?.id == _noticed) return;
+    _noticed = ask?.id;
+    unawaited(ask == null ? _screen.hideNotice() : _screen.noticeAsk(computerName(ask.peer)));
+  }
+
   /// O app veio para a tela.
   Future<void> resume() async {
     _screen.start();
+    unawaited(_screen.hideNotice());
     try {
       await _repository.start();
     } on LinkFailure catch (e) {

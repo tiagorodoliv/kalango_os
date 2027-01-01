@@ -26,7 +26,7 @@ void main() {
     link = _MockLink();
     device = _MockDevice();
     events = StreamController();
-    nearby = StreamController();
+    nearby = StreamController.broadcast(); // ouvida de novo a cada volta
     when(() => link.events).thenAnswer((_) => events.stream);
     when(() => link.call(any(), any())).thenAnswer((_) async => null);
     when(() => link.call('peers')).thenAnswer((_) async => [pc()]);
@@ -51,6 +51,22 @@ void main() {
       nearby.add({'found': 'aa', 'id': 'aa', 'address': '192.168.1.9:28741'});
       await pumpEventQueue();
       verify(() => link.call('connect', {'peer': 'aa', 'address': '192.168.1.9:28741'})).called(1);
+    });
+
+    test('ao voltar para a tela, confere as conexões e refaz as que caíram', () async {
+      when(() => link.call('peers')).thenAnswer((_) async => [pc(connected: true)]);
+      await emit({'e': 'connected', 'peer': 'aa'});
+      await repository.stop();
+      clearInteractions(link);
+      when(() => link.call('check')).thenAnswer((_) async {
+        when(() => link.call('peers')).thenAnswer((_) async => [pc()]);
+      });
+      await repository.start();
+      verifyInOrder([
+        () => link.call('check'),
+        () => link.call('peers'),
+        () => link.call('connect', {'peer': 'aa', 'address': '192.168.1.2:28740'}),
+      ]);
     });
 
     test('só oferece parear com quem aceita e ainda não é conhecido', () async {

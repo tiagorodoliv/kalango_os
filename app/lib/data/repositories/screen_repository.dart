@@ -142,6 +142,11 @@ class ScreenRepository {
 
   // -------------------------------------------------------------- mostrar
 
+  /// Avisa fora do app que [name] espera a resposta a [ask].
+  Future<void> noticeAsk(String name) => _screen.asked(name);
+
+  Future<void> hideNotice() => _screen.askClosed();
+
   Future<bool> controlActive() => _screen.controlActive();
 
   Future<void> openControlSettings() => _screen.openControlSettings();
