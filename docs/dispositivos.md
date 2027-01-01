@@ -81,6 +81,11 @@ Acessibilidade; antes do Android 13, campos de senha não aceitam texto do
 computador. O PC mostra só o monitor principal e sem som. Ainda não há a pausa
 do controle remoto quando alguém mexe no mouse do PC.
 
+No celular, a tela do PC funciona como touchpad (`RemoteGestures`): o dedo move
+o cursor e o toque clica nele, porque os botões ficam pequenos demais para o
+dedo. Mover sem apertar é um `Touch` com `phase: move` sem `down` antes. O app
+desenha o próprio cursor, sem esperar o vídeo.
+
 Teclas de `Input::Key` (o resto é ignorado):
 
 - escrever: `enter`, `tab`, `backspace`, `delete`, `escape`, `up`, `down`, `left`,

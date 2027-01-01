@@ -146,33 +146,69 @@ class _RemoteScreenState extends State<RemoteScreen> {
     );
   }
 
-  Widget _picture(RemoteScreenViewModel vm) => Center(
-        child: AspectRatio(
-          aspectRatio: vm.size!.aspectRatio,
-          child: LayoutBuilder(
-            builder: (context, box) {
-              final gestures = vm.gestures..resize(box.biggest);
-              return Listener(
-                behavior: HitTestBehavior.opaque,
-                onPointerDown: (e) => gestures.down(e.pointer, e.localPosition),
-                onPointerMove: (e) => gestures.move(e.pointer, e.localPosition),
-                onPointerUp: (e) => gestures.up(e.pointer, e.localPosition),
-                onPointerCancel: (_) => gestures.cancel(),
+  /// A imagem. Toda a área em volta dela também vale como touchpad.
+  Widget _picture(RemoteScreenViewModel vm) => LayoutBuilder(
+        builder: (context, box) {
+          final gestures = vm.gestures..resize(box.biggest, vm.size!.aspectRatio);
+          return Listener(
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: (e) => gestures.down(e.pointer, e.localPosition, e.timeStamp),
+            onPointerMove: (e) => gestures.move(e.pointer, e.localPosition, e.timeStamp),
+            onPointerUp: (e) => gestures.up(e.pointer),
+            onPointerCancel: (_) => gestures.cancel(),
+            child: Center(
+              child: SizedBox.fromSize(
+                size: gestures.area,
                 child: ClipRect(
-                  child: Transform(
-                    transform: Matrix4.identity()
-                      ..translateByDouble(gestures.pan.dx, gestures.pan.dy, 0, 1)
-                      ..scaleByDouble(gestures.zoom, gestures.zoom, 1, 1),
+                  child: ListenableBuilder(
+                    listenable: gestures,
+                    builder: (context, image) => Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Transform(
+                          transform: Matrix4.identity()
+                            ..translateByDouble(gestures.pan.dx, gestures.pan.dy, 0, 1)
+                            ..scaleByDouble(gestures.zoom, gestures.zoom, 1, 1),
+                          child: image,
+                        ),
+                        if (vm.control) CustomPaint(painter: _CursorPainter(gestures.cursor)),
+                      ],
+                    ),
                     child: vm.texture == null
                         ? null
                         : Texture(textureId: vm.texture!, filterQuality: FilterQuality.medium),
                   ),
                 ),
-              );
-            },
-          ),
-        ),
+              ),
+            ),
+          );
+        },
       );
+
+  void _help(BuildContext context) => unawaited(showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(tr('Use it as a touchpad', 'Use como um touchpad')),
+          scrollable: true,
+          content: Text(tr(
+            'Slide a finger: moves the pointer\n'
+                'Tap: click\n'
+                'Tap twice: double click\n'
+                'Hold, then slide: drag\n'
+                'Hold and release, or tap with two fingers: right click\n'
+                'Slide two fingers: scroll\n'
+                'Pinch: zoom',
+            'Passar o dedo: move o cursor\n'
+                'Tocar: clica\n'
+                'Tocar duas vezes: clique duplo\n'
+                'Segurar e passar o dedo: arrasta\n'
+                'Segurar e soltar, ou tocar com dois dedos: botão direito\n'
+                'Passar dois dedos: rola\n'
+                'Pinça: aproxima',
+          )),
+          actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('OK'))],
+        ),
+      ));
 
   Widget _bar(BuildContext context, RemoteScreenViewModel vm) {
     Widget button(IconData icon, String label, VoidCallback action) =>
@@ -191,6 +227,7 @@ class _RemoteScreenState extends State<RemoteScreen> {
               style: TextButton.styleFrom(foregroundColor: Colors.white70),
               child: const Text('Esc'),
             ),
+            button(Icons.help_outline, tr('Gestures', 'Gestos'), () => _help(context)),
           ] else
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -200,4 +237,40 @@ class _RemoteScreenState extends State<RemoteScreen> {
       ),
     );
   }
+}
+
+/// O cursor, desenhado aqui: responde na hora (o do vídeo chega com o atraso da
+/// rede) e tem tamanho visível numa tela pequena.
+class _CursorPainter extends CustomPainter {
+  const _CursorPainter(this.at);
+
+  final Offset at;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final arrow = Path()
+      ..addPolygon(const [
+        Offset.zero,
+        Offset(0, 19),
+        Offset(4.5, 15),
+        Offset(7.5, 21.5),
+        Offset(10.5, 20),
+        Offset(7.5, 14),
+        Offset(13.5, 13.5),
+      ], true);
+    canvas
+      ..translate(at.dx, at.dy)
+      ..drawPath(arrow, Paint()..color = Colors.black)
+      ..drawPath(
+        arrow,
+        Paint()
+          ..color = Colors.white
+          ..style = PaintingStyle.stroke
+          ..strokeJoin = StrokeJoin.round
+          ..strokeWidth = 1.5,
+      );
+  }
+
+  @override
+  bool shouldRepaint(_CursorPainter old) => old.at != at;
 }

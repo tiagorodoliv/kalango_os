@@ -12,7 +12,7 @@ import 'remote_gestures.dart';
 class RemoteScreenViewModel extends ChangeNotifier {
   RemoteScreenViewModel(this._screen, LinkRepository link, this.id, {required void Function() onHold})
       : name = link.computer(id)?.name ?? '' {
-    gestures = RemoteGestures(_screen, onView: notifyListeners, onHold: onHold);
+    gestures = RemoteGestures(_screen, onHold: onHold);
     _subscription = _screen.changes.listen((_) => notifyListeners());
     connect();
   }
@@ -57,7 +57,7 @@ class RemoteScreenViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
-    gestures.cancel();
+    gestures.dispose();
     unawaited(_subscription.cancel());
     unawaited(_screen.leave());
     super.dispose();
